@@ -786,6 +786,8 @@ core_relationships <- function(tables) {
     # conditions on density surfaces, one row per cast x surface x type (build_isopycnal(), 4.39.0)
     isopycnal          = c("sample_key", "sigma_theta", "measurement_type"),
     grid_crosswalk     = c("prev_grid_key", "grid_key"),
+    # the previous release's obs_id -> the stable one, for the release where the scheme changes
+    obs_id_crosswalk   = "obs_id_old",
     dataset            = "dataset_key",
     lookup             = "lookup_id",
     taxon_group        = c("taxon_group_key", "taxon_key"))
