@@ -271,3 +271,21 @@ test_that("ichthyo_net (swfsc_ichthyo's net side + tow number table) is a keyed,
   expect_length(Filter(function(e) e$table == "ichthyo_net",
                        core_relationships("ichthyo_net")$foreign_keys), 0)
 })
+
+test_that("the row signature covers the ordered column names and types (4.42.0)", {
+  con <- DBI::dbConnect(duckdb::duckdb()); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  DBI::dbExecute(con, "CREATE TABLE a AS SELECT * FROM (VALUES (1, 10.5), (2, 20.5)) t(id, v)")
+  DBI::dbExecute(con, "CREATE TABLE renamed AS SELECT id, v AS value FROM a")
+  DBI::dbExecute(con, "CREATE TABLE retyped AS SELECT id::BIGINT AS id, v FROM a")
+  DBI::dbExecute(con, "CREATE TABLE reordered AS SELECT v, id FROM a")
+  DBI::dbExecute(con, "CREATE TABLE shuffled AS SELECT * FROM a ORDER BY id DESC")
+  h <- function(t) calcofi4db:::.table_content_hash(con, t)
+  expect_false(h("renamed") == h("a")); expect_false(h("retyped") == h("a"))
+  expect_false(h("reordered") == h("a"))
+  expect_identical(h("shuffled"), h("a"))                     # still order-independent
+  # the documented blind spot, kept by design (column-wise): a value swapped between rows
+  DBI::dbExecute(con, "CREATE TABLE swapped AS SELECT * FROM (VALUES (1, 20.5), (2, 10.5)) t(id, v)")
+  expect_identical(h("swapped"), h("a"))
+  p <- calcofi4db:::.partition_content_hashes(con, "renamed", "id")
+  expect_match(p[["1"]], "^value DECIMAL\\(3,1\\)\\|")
+})

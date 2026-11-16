@@ -13,6 +13,11 @@
   partitions that changed between v2026.11.12 and v2026.11.14 differed only in `obs_id`), and
   ties let ids trade places, which shipped `calcofi_bottle` with `obs` and `obs_env` disagreeing
   on 8,813,087 of 11,135,334 ids in v2026.11.14.
+- **The row signature carries the ordered column names and types** (`.table_content_hash()`,
+  `.partition_content_hashes()`): a renamed, reordered or retyped column now changes a release
+  table's `content_hash` and a publisher's data parts. It stays column-wise by design (the cheap
+  "did this change" test); its one blind spot, a value transposed between two rows, is documented
+  where it is defined. Every `content_hash` changes once, in the same release as the stable ids.
 
 # calcofi4db 4.41.0
 

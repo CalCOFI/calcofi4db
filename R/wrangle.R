@@ -1306,6 +1306,17 @@ enforce_column_types <- function(
 # SUM(hash(value)::HUGEINT) so the combined signature is independent of row
 # order (parallel writes reorder rows) but sensitive to any value change.
 # GEOMETRY is hashed via WKB; nested types via VARCHAR cast.
+#
+# The signature is column-wise BY DESIGN: it is the cheap "did this table (or one dataset's
+# rows) change" test, computed once on the release's own Parquet and reused by every publisher.
+# Its one blind spot: values that trade places between rows within a column leave every column
+# sum unchanged — rows (id 1, value 10) and (id 2, value 20) sign the same as (id 1, value 20) and
+# (id 2, value 10). Until 4.42.0 the release itself produced such trades (obs_id renumbered with
+# ties) and the signature reused a stale object (calcofi_bottle in v2026.11.14); stable ids
+# (assign_stable_ids()) remove that cause, while a genuine transposition of two values by a
+# provider would still sign the same, with or without stable ids. Since 4.42.0 the signature
+# also carries the ordered column names and types (.row_schema_sig()), so a renamed, reordered
+# or retyped column changes it.
 .row_hash_exprs <- function(con, tbl, exclude_cols = character()) {
   cols <- DBI::dbGetQuery(con, glue::glue(
     "SELECT column_name, data_type FROM information_schema.columns
@@ -1326,6 +1337,16 @@ enforce_column_types <- function(
   }, character(1))
 }
 
+# the ordered column names and types a signature covers: "name type,name type,..."
+.row_schema_sig <- function(con, tbl, exclude_cols = character()) {
+  cols <- DBI::dbGetQuery(con, glue::glue(
+    "SELECT column_name, data_type FROM information_schema.columns
+     WHERE table_name = '{tbl}' AND table_schema = 'main'
+     ORDER BY ordinal_position"))
+  cols <- cols[!cols$column_name %in% exclude_cols, , drop = FALSE]
+  paste(cols$column_name, toupper(cols$data_type), collapse = ",")
+}
+
 # order-independent content signature for a whole table
 .table_content_hash <- function(con, tbl, exclude_cols = character()) {
   exprs <- .row_hash_exprs(con, tbl, exclude_cols)
@@ -1333,8 +1354,9 @@ enforce_column_types <- function(
   sig_expr <- paste(
     c("CAST(COUNT(*) AS VARCHAR)", paste0("CAST(", exprs, " AS VARCHAR)")),
     collapse = " || ':' || ")
-  DBI::dbGetQuery(con, glue::glue(
+  sig <- DBI::dbGetQuery(con, glue::glue(
     'SELECT {sig_expr} AS sig FROM "{tbl}"'))$sig
+  paste0(.row_schema_sig(con, tbl, exclude_cols), "|", sig)
 }
 
 # order-independent content signature per partition value -> named character
@@ -1347,7 +1369,7 @@ enforce_column_types <- function(
   res <- DBI::dbGetQuery(con, glue::glue(
     'SELECT CAST("{part_col}" AS VARCHAR) AS pv, {sig_expr} AS sig
      FROM "{tbl}" GROUP BY 1'))
-  stats::setNames(res$sig, res$pv)
+  stats::setNames(paste0(.row_schema_sig(con, tbl, c(exclude_cols, part_col)), "|", res$sig), res$pv)
 }
 
 #' Write Tables to Parquet Files
