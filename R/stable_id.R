@@ -62,8 +62,8 @@ stable_id_key_for <- function(table) {
 
 # one column as text for the key: doubles in a fixed C format (DuckDB's own double-to-text is
 # free to change between versions), NULL as a token no value takes
-.stable_id_col_sql <- function(col, type) {
-  q <- paste0('"', col, '"')
+.stable_id_col_sql <- function(col, type, alias = NULL) {
+  q <- paste0(if (!is.null(alias)) paste0(alias, ".") else "", '"', col, '"')
   v <- if (grepl("^(DOUBLE|FLOAT|REAL|DECIMAL)", toupper(type))) sprintf("printf('%%.17g', %s)", q) else
     sprintf("CAST(%s AS VARCHAR)", q)
   sprintf("COALESCE(%s, chr(0) || 'NULL')", v)
@@ -73,7 +73,7 @@ stable_id_key_for <- function(table) {
 
 #' Give every row of a table its stable surrogate id
 #'
-#' Replaces `id_col` by `md5(table | key columns | ordinal)` cut to `bits` bits. The ordinal
+#' Replaces `id_col` by `md5(md5(table | key columns) # ordinal)` cut to `bits` bits. The ordinal
 #' is 1 for a key no other row shares; rows sharing a key are numbered in the order of all
 #' their other columns, so identical input in any order gets identical ids. A collision
 #' (two different keys, one id) is resolved by re-hashing every row but the first (by key) with
@@ -100,50 +100,67 @@ assign_stable_ids <- function(con, table, id_col, key_cols = stable_id_key_for(t
   if (length(miss)) stop("assign_stable_ids(): `", table, "` lacks key column(s) ",
                          paste(miss, collapse = ", "), call. = FALSE)
   others <- setdiff(d$column_name, c(id_col, key_cols, ignore))
-  qk <- paste0('"', key_cols, '"', collapse = ", ")
+  ty <- function(c) d$column_type[match(c, d$column_name)]
   key_sql <- paste0("'", gsub("'", "''", namespace), "' || chr(31) || ",
-                    paste(mapply(.stable_id_col_sql, key_cols, d$column_type[match(key_cols, d$column_name)]),
-                          collapse = " || chr(31) || "))
+                    paste(mapply(.stable_id_col_sql, key_cols, ty(key_cols)), collapse = " || chr(31) || "))
   ord_by <- if (length(others))
-    paste(mapply(function(c, t) paste(.stable_id_col_sql(c, t), "NULLS LAST"),
-                 others, d$column_type[match(others, d$column_name)]), collapse = ", ") else "1"
-  sel_keep <- paste0('"', setdiff(d$column_name, id_col), '"', collapse = ", ")
-  # the ordinal only where a key repeats: a window over every row of obs_ctd_full is the cost
-  # of nothing for the 99.9 % of keys that are unique
-  DBI::dbExecute(con, sprintf('CREATE OR REPLACE TEMP TABLE _sid_k AS SELECT %s, %s AS _k FROM "%s"',
-                              sel_keep, key_sql, table))
-  DBI::dbExecute(con, "CREATE OR REPLACE TEMP TABLE _sid_dup AS SELECT _k FROM _sid_k GROUP BY _k HAVING count(*) > 1")
+    paste(mapply(function(c, t) paste(.stable_id_col_sql(c, t, "t"), "NULLS LAST"), others, ty(others)),
+          collapse = ", ") else "1"
+  temp <- isTRUE(DBI::dbGetQuery(con, sprintf(
+    "SELECT any_value(temporary) AS t FROM duckdb_tables() WHERE table_name = '%s'", table))$t)
+  # Streaming, so it fits beside a release's other tables: a row whose key no other row shares
+  # (nearly all) gets its id computed inline from its own key; only the rows that need more —
+  # replicates (an ordinal) and re-salted collisions — sit in a small override table joined on
+  # rowid. The table is rewritten once, at the end. (A join of every row to a side table of
+  # ids needed over 100 GB of memory and temp space on obs_ctd_full's 285 M rows.)
+  H  <- function(h, o, salt = "") .stable_id_hash_sql(
+    sprintf("CAST(%s AS VARCHAR) || '#' || CAST(%s AS VARCHAR)%s", h, o, salt), bits)
+  hk <- sprintf("md5_number(%s)", key_sql)
+  DBI::dbExecute(con, sprintf('CREATE OR REPLACE TEMP TABLE _sid_dup AS SELECT %s AS _h FROM "%s" GROUP BY 1 HAVING count(*) > 1',
+                              hk, table))
   n_dup <- DBI::dbGetQuery(con, "SELECT count(*) AS n FROM _sid_dup")$n
+  # the override table: replicates first, numbered by their other columns
   DBI::dbExecute(con, sprintf(
-    "CREATE OR REPLACE TEMP TABLE _sid AS
-     SELECT *, %s AS _id FROM (
-       SELECT k.*, 1 AS _o FROM _sid_k k ANTI JOIN _sid_dup USING (_k)
-       UNION ALL BY NAME
-       SELECT k.*, ROW_NUMBER() OVER (PARTITION BY k._k ORDER BY %s) AS _o
-       FROM _sid_k k SEMI JOIN _sid_dup USING (_k))",
-    .stable_id_hash_sql("_k || '#' || CAST(_o AS VARCHAR)", bits), ord_by))
-  # collisions: keep the first (by key, ordinal) row of each id, re-salt the others, repeat
+    'CREATE OR REPLACE TEMP TABLE _sid_x AS
+     SELECT _r, _h, _o, %s AS _id FROM (
+       SELECT t.rowid AS _r, %s AS _h, ROW_NUMBER() OVER (PARTITION BY %s ORDER BY %s) AS _o
+       FROM "%s" t WHERE %s IN (SELECT _h FROM _sid_dup))',
+    H("_h", "_o"), hk, hk, ord_by, table, hk))
+  # every row's id once, narrow (row id, key digest, ordinal, id), so collisions are found and
+  # resolved without hashing the table again
+  DBI::dbExecute(con, sprintf(
+    'CREATE OR REPLACE TEMP TABLE _sid_n AS
+     SELECT t.rowid AS _r, %1$s AS _h, COALESCE(x._o, 1) AS _o, COALESCE(x._id, %2$s) AS _id
+     FROM "%3$s" t LEFT JOIN _sid_x x ON t.rowid = x._r',
+    hk, H(hk, 1), table))
+  # collisions: keep the first (by key digest, ordinal) row of each id, re-salt the others, repeat
   n_coll <- 0
   for (salt in 1:20) {
-    n <- DBI::dbExecute(con, sprintf(
-      "UPDATE _sid SET _id = %s
-       FROM (SELECT _k AS ck, _o AS co FROM (
-               SELECT _k, _o, ROW_NUMBER() OVER (PARTITION BY _id ORDER BY _k, _o) AS r FROM _sid
-               WHERE _id IN (SELECT _id FROM _sid GROUP BY _id HAVING count(*) > 1)) WHERE r > 1) c
-       WHERE _sid._k = c.ck AND _sid._o = c.co",
-      .stable_id_hash_sql(sprintf("_k || '#' || CAST(_o AS VARCHAR) || '~%d'", salt), bits)))
-    n_coll <- n_coll + n
+    DBI::dbExecute(con, sprintf(
+      "CREATE OR REPLACE TEMP TABLE _sid_c AS
+       SELECT _r, _h, _o, %s AS _id FROM (
+         SELECT *, ROW_NUMBER() OVER (PARTITION BY _id ORDER BY _h, _o) AS rk FROM _sid_n
+         WHERE _id IN (SELECT _id FROM _sid_n GROUP BY _id HAVING count(*) > 1)) WHERE rk > 1",
+      H("_h", "_o", sprintf(" || '~%d'", salt))))
+    n <- DBI::dbGetQuery(con, "SELECT count(*) AS n FROM _sid_c")$n
     if (n == 0) break
+    n_coll <- n_coll + n
+    DBI::dbExecute(con, "UPDATE _sid_n SET _id = c._id FROM _sid_c c WHERE _sid_n._r = c._r")
+    DBI::dbExecute(con, "DELETE FROM _sid_x WHERE _r IN (SELECT _r FROM _sid_c)")
+    DBI::dbExecute(con, "INSERT INTO _sid_x SELECT _r, _h, _o, _id FROM _sid_c")
   }
-  left <- DBI::dbGetQuery(con, "SELECT count(*) AS n FROM (SELECT _id FROM _sid GROUP BY 1 HAVING count(*) > 1)")$n
+  left <- DBI::dbGetQuery(con, "SELECT count(*) AS n FROM (SELECT _id FROM _sid_n GROUP BY 1 HAVING count(*) > 1)")$n
   if (left > 0) stop("assign_stable_ids(): ", left, " ids still collide in `", table, "`", call. = FALSE)
-  # the table keeps its column order, the id where it was (or first when new)
+  DBI::dbExecute(con, "DROP TABLE _sid_n")
+  # the one rewrite: the table keeps its column order, the id where it was (or first when new)
+  idx <- sprintf("COALESCE(x._id, %s)", H(hk, 1))
   cols <- d$column_name
-  sel <- if (id_col %in% cols) paste(ifelse(cols == id_col, paste0("_id AS \"", id_col, "\""),
-                                            paste0('"', cols, '"')), collapse = ", ") else
-    paste0("_id AS \"", id_col, "\", ", paste0('"', cols, '"', collapse = ", "))
-  DBI::dbExecute(con, sprintf('CREATE OR REPLACE TABLE "%s" AS SELECT %s FROM _sid', table, sel))
-  for (t in c("_sid", "_sid_k", "_sid_dup")) DBI::dbExecute(con, sprintf("DROP TABLE IF EXISTS %s", t))
+  sel <- if (id_col %in% cols) paste(ifelse(cols == id_col, paste0(idx, " AS \"", id_col, "\""),
+                                            paste0('t."', cols, '"')), collapse = ", ") else
+    paste0(idx, " AS \"", id_col, "\", ", paste0('t."', cols, '"', collapse = ", "))
+  DBI::dbExecute(con, sprintf('CREATE OR REPLACE %s TABLE "%s" AS SELECT %s FROM "%s" t LEFT JOIN _sid_x x ON t.rowid = x._r',
+                              if (temp) "TEMP" else "", table, sel, table))
+  for (t in c("_sid_x", "_sid_c", "_sid_dup", "_sid_n")) DBI::dbExecute(con, sprintf("DROP TABLE IF EXISTS %s", t))
   n_all <- DBI::dbGetQuery(con, sprintf('SELECT count(*) AS n FROM "%s"', table))$n
   invisible(list(n = n_all, n_dup_keys = n_dup, n_collisions = n_coll))
 }

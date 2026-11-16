@@ -35,7 +35,7 @@ an error}
 \code{n_collisions} ids that had to be re-salted.
 }
 \description{
-Replaces \code{id_col} by \verb{md5(table | key columns | ordinal)} cut to \code{bits} bits. The ordinal
+Replaces \code{id_col} by \verb{md5(md5(table | key columns) # ordinal)} cut to \code{bits} bits. The ordinal
 is 1 for a key no other row shares; rows sharing a key are numbered in the order of all
 their other columns, so identical input in any order gets identical ids. A collision
 (two different keys, one id) is resolved by re-hashing every row but the first (by key) with
