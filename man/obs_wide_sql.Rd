@@ -12,7 +12,9 @@ obs_wide_sql(
   carry = character(),
   order_by = grain,
   count_col = NULL,
-  value_col = "measurement_value"
+  value_col = "measurement_value",
+  replicate_col = NULL,
+  replicate_by = c(carry, value_col)
 )
 }
 \arguments{
@@ -38,6 +40,14 @@ how many long rows collapsed into each wide row and assert that none were
 silently dropped.}
 
 \item{value_col}{Column holding the measured value.}
+
+\item{replicate_col}{When given, the name of a replicate index added to the grain: rows
+of one type sharing a grain group are numbered 1, 2, … instead of collapsed by \code{MAX()},
+so every value is written. NULL keeps the original one-row-per-grain pivot.}
+
+\item{replicate_by}{Columns that order replicates within a grain group (default: the
+carried record-level columns, then the value), so one source record's values share a
+replicate number; add a stable id (\code{obs_id}) to break remaining ties.}
 }
 \value{
 A single SQL string.

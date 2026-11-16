@@ -746,3 +746,52 @@ test_that("widening with no measurement types still returns the grain", {
   expect_setequal(names(w),
                   c("sample_key", "depth_min_m", "taxon_key", "life_stage", "latitude"))
 })
+
+# replicates (4.42.0): the wide pivot must not MAX() away a second value of one type in a grain
+rep_con <- function() {
+  con <- DBI::dbConnect(duckdb::duckdb())
+  DBI::dbExecute(con, "CREATE TABLE obs AS SELECT * FROM (VALUES
+    (1, 'dic', 's1', 10.0, 'alkalinity', 2249.0, TIMESTAMP '1984-02-27 01:00:00'),
+    (2, 'dic', 's1', 10.0, 'dic',        2010.0, TIMESTAMP '1984-02-27 01:00:00'),
+    (3, 'dic', 's1', 10.0, 'alkalinity', 2246.9, TIMESTAMP '1984-02-28 02:00:00'),
+    (4, 'dic', 's1', 10.0, 'dic',        2011.5, TIMESTAMP '1984-02-28 02:00:00'),
+    (5, 'dic', 's1', 10.0, 'alkalinity', 2245.8, TIMESTAMP '1984-02-29 03:00:00'),
+    (6, 'dic', 's2', 20.0, 'alkalinity', 2300.0, TIMESTAMP '1984-03-01 00:00:00'),
+    (7, 'dic', 's2', 20.0, 'dic',        2050.0, TIMESTAMP '1984-03-01 00:00:00'))
+    t(obs_id, dataset_key, sample_key, depth_min_m, measurement_type, measurement_value, datetime)")
+  con
+}
+
+test_that("obs_wide_sql(replicate_col =) writes every replicate, none averaged or dropped", {
+  con <- rep_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  w <- DBI::dbGetQuery(con, obs_wide_sql("dic", c("alkalinity", "dic"), grain = c("sample_key", "depth_min_m"),
+                                         carry = "datetime", replicate_col = "replicate",
+                                         replicate_by = c("datetime", "measurement_value", "obs_id"),
+                                         count_col = "n_long"))
+  expect_equal(nrow(w), 4)                                   # s1 x 3 replicates + s2 x 1
+  expect_equal(sum(!is.na(w$alkalinity)) + sum(!is.na(w$dic)), 7)   # every long row survives
+  expect_equal(sum(w$n_long), 7)
+  s1 <- w[w$sample_key == "s1", ]
+  expect_equal(s1$replicate, 1:3)
+  expect_equal(s1$alkalinity, c(2249.0, 2246.9, 2245.8))    # in record (time) order, not by value
+  expect_equal(s1$dic, c(2010.0, 2011.5, NA))               # a record's values share its row
+  expect_equal(w$replicate[w$sample_key == "s2"], 1)
+  expect_false(any(w$alkalinity %in% mean(c(2249.0, 2246.9, 2245.8))))
+})
+
+test_that("obs_wide_sql() without replicate_col still collapses (the old behaviour, kept for callers that ask)", {
+  con <- rep_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  w <- DBI::dbGetQuery(con, obs_wide_sql("dic", c("alkalinity", "dic"), grain = c("sample_key", "depth_min_m"),
+                                         count_col = "n_long"))
+  expect_equal(nrow(w), 2); expect_equal(w$alkalinity[w$sample_key == "s1"], 2249.0)
+  expect_equal(w$n_long[w$sample_key == "s1"], 5)
+})
+
+test_that("replicate numbering is independent of input order", {
+  con <- rep_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  DBI::dbExecute(con, "CREATE TABLE obs2 AS SELECT * FROM obs ORDER BY obs_id DESC")
+  q <- function(t) DBI::dbGetQuery(con, obs_wide_sql("dic", c("alkalinity", "dic"), obs_tbl = t,
+    grain = c("sample_key", "depth_min_m"), carry = "datetime", replicate_col = "replicate",
+    replicate_by = c("datetime", "measurement_value", "obs_id")))
+  expect_equal(q("obs"), q("obs2"))
+})

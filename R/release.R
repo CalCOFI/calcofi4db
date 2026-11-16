@@ -83,6 +83,8 @@ release_sort_keys <- function(core_sort = c("grid_key NULLS LAST", "depth_min_m 
     sample_spatial     = list(partition_by = NULL, order_by = c("layer", "spatial_key", "root_id")),
     # the previous grid's cells against this release's (R/grid.R)
     grid_crosswalk     = list(partition_by = NULL, order_by = c("prev_grid_key", "grid_key")),
+    # the previous release's obs_id -> the stable obs_id (R/stable_id.R), for the release where it changes
+    obs_id_crosswalk   = list(partition_by = "dataset_key", order_by = c("dataset_key", "obs_id_old")),
     # the one baseline every anomaly subtracts (R/climatology.R); one object per variable, like obs_env
     climatology        = list(partition_by = "measurement_type",
                               order_by = c("measurement_type", "dataset_key", "site_key", "month", "depth_bin",

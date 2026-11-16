@@ -429,6 +429,12 @@ measurement_var_meta <- function(mt) {
 #'   how many long rows collapsed into each wide row and assert that none were
 #'   silently dropped.
 #' @param value_col Column holding the measured value.
+#' @param replicate_col When given, the name of a replicate index added to the grain: rows
+#'   of one type sharing a grain group are numbered 1, 2, … instead of collapsed by `MAX()`,
+#'   so every value is written. NULL keeps the original one-row-per-grain pivot.
+#' @param replicate_by Columns that order replicates within a grain group (default: the
+#'   carried record-level columns, then the value), so one source record's values share a
+#'   replicate number; add a stable id (`obs_id`) to break remaining ties.
 #'
 #' @return A single SQL string.
 #'
@@ -455,7 +461,8 @@ obs_wide_sql <- function(dataset_key, measurement_types, obs_tbl = "obs",
                                    "life_stage"),
                          carry = character(), order_by = grain,
                          count_col = NULL,
-                         value_col = "measurement_value") {
+                         value_col = "measurement_value",
+                         replicate_col = NULL, replicate_by = c(carry, value_col)) {
   stopifnot(is.character(measurement_types), length(grain) >= 1)
   bad <- grep("^[A-Za-z][A-Za-z0-9_]*$", measurement_types,
               invert = TRUE, value = TRUE)
@@ -467,6 +474,20 @@ obs_wide_sql <- function(dataset_key, measurement_types, obs_tbl = "obs",
     stop(glue::glue("measurement_type(s) collide with a reserved or grain ",
                     "column: {paste(clash, collapse = ', ')}"))
 
+  # replicates: several rows of one measurement type in one grain group. Without a replicate
+  # index MAX() keeps one and drops the rest (722 calcofi_dic values in v2026.11.14); with it,
+  # each is numbered within (grain, type) in the order of `replicate_by` — the record's own
+  # time and position first, so one source record's values land on one wide row — and the
+  # index joins the grain, so every value is written and none is averaged.
+  src <- obs_tbl
+  if (!is.null(replicate_col)) {
+    rb <- paste(paste(replicate_by, "NULLS LAST"), collapse = ", ")
+    src <- glue::glue(
+      "(SELECT *, ROW_NUMBER() OVER (PARTITION BY {paste(c(grain, 'measurement_type'), collapse = ', ')} ",
+      "ORDER BY {rb}) AS {replicate_col} FROM {obs_tbl} WHERE dataset_key = '{dataset_key}')")
+    grain <- c(grain, replicate_col)
+    order_by <- c(order_by, replicate_col)
+  }
   g <- paste(grain, collapse = ", ")
   parts <- g
   if (length(carry))
@@ -481,7 +502,7 @@ obs_wide_sql <- function(dataset_key, measurement_types, obs_tbl = "obs",
 
   glue::glue(
     "SELECT {parts}\n",
-    "FROM {obs_tbl}\n",
+    "FROM {src}\n",
     "WHERE dataset_key = '{dataset_key}'\n",
     "GROUP BY {g}\n",
     "ORDER BY {paste(order_by, collapse = ', ')}")

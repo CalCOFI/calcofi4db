@@ -18,6 +18,17 @@
   table's `content_hash` and a publisher's data parts. It stays column-wise by design (the cheap
   "did this change" test); its one blind spot, a value transposed between two rows, is documented
   where it is defined. Every `content_hash` changes once, in the same release as the stable ids.
+- New `publish_thin_plan()`: the published objects' `thin_plan()` — keep what the current manifest
+  and the kept releases' manifests list (consolidated, promoted, predecessor), mark the rest, list
+  pre-content-addressing leftovers apart, and carry each candidate's release DOI. The publishers'
+  signature cache tags each row with its rule (`colsum+schema/2`) and ignores rows of another.
+- `build_eml(unstated_rights = TRUE)` (the EDI publisher's `CALCOFI_EDI_ALLOW_NO_LICENSE`) writes an
+  `intellectualRights` that says no licence has been established and whom to ask
+  (`eml_rights_unstated()`), never a licence's name; `check_eml()` then reports
+  `license_unstated` (a warning) in place of the blocking `no_license`.
+- `obs_wide_sql(replicate_col =, replicate_by =)`: several values of one type in one grain group
+  are numbered and each written, instead of `MAX()` keeping one (722 calcofi_dic values were
+  dropped from its netCDF); `CC_PUBLISH_FORMAT[["netcdf"]]` is "2".
 
 # calcofi4db 4.41.0
 
