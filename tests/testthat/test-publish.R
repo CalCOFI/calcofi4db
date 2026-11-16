@@ -238,3 +238,39 @@ test_that("publish_record_digest() ignores the source_accessed date every releas
   r3 <- list(dataset_key = "k", attribution = list(license = "CC-BY-4.0", source_accessed = "2026-11-14"))
   expect_false(identical(publish_record_digest(r1), publish_record_digest(r3)))
 })
+
+test_that("publish_thin_plan() keeps what kept releases and the current manifest list, and nothing else", {
+  objects <- data.frame(
+    path = c("publish/zip/a/h1/a_v1_csv.zip", "publish/zip/a/h2/a_v3_csv.zip", "publish/zip/a/h3/a_v5_csv.zip",
+             "publish/zip/a/h9/orphan.zip", "publish/dwca/a/a_v1.zip", "publish/dwca/a/a_v3.zip"),
+    bytes = c(10, 20, 30, 5, 7, 8), legacy = c(FALSE, FALSE, FALSE, FALSE, TRUE, TRUE),
+    version = c(NA, NA, NA, NA, "v1", "v3"), stringsAsFactors = FALSE)
+  references <- data.frame(
+    version = c("v1", "v2", "v3", "v4", "v5", "current"),
+    path = c("publish/zip/a/h1/a_v1_csv.zip", "publish/zip/a/h1/a_v1_csv.zip", "publish/zip/a/h2/a_v3_csv.zip",
+             "publish/zip/a/h2/a_v3_csv.zip", "publish/zip/a/h3/a_v5_csv.zip", "publish/zip/a/h3/a_v5_csv.zip"),
+    stringsAsFactors = FALSE)
+  # v1 consolidated, v5 promoted, v4 its predecessor; v2, v3 thinned
+  releases <- data.frame(version = paste0("v", 1:5), keep = c(TRUE, FALSE, FALSE, TRUE, TRUE),
+                         doi = paste0("10.5281/zenodo.", 1:5), stringsAsFactors = FALSE)
+  p <- publish_thin_plan(objects, references, releases)
+  expect_equal(p$keep, c(TRUE, TRUE, TRUE, FALSE, TRUE, FALSE))
+  expect_equal(p$reason[2], "listed by a kept release")                # v4 (kept) still lists h2
+  expect_equal(p$reason[3], "current manifest")
+  expect_equal(p$reason[4], "listed by no manifest")
+  expect_equal(p$reason[6], "legacy object of a thinned release")
+  expect_equal(p$doi[6], "10.5281/zenodo.3"); expect_equal(p$since[2], "v3")
+  # thinning the predecessor too: h2 then goes, with its first release's DOI
+  p2 <- publish_thin_plan(objects, references, transform(releases, keep = c(TRUE, FALSE, FALSE, FALSE, TRUE)))
+  expect_false(p2$keep[2]); expect_equal(p2$doi[2], "10.5281/zenodo.3")
+  expect_true(all(p2$keep[p2$path %in% references$path[references$version %in% c("v1", "v5", "current")]]))
+})
+
+test_that("a signature cache row from another signature rule is never reused", {
+  f <- withr::local_tempfile(fileext = ".csv")
+  write.csv(data.frame(table = "obs", content_hash = "h", dataset_key = "k", signature = "old"), f, row.names = FALSE)
+  expect_equal(nrow(calcofi4db:::.publish_read_sig_cache(f)), 0)          # no method column: an old rule
+  write.csv(data.frame(table = "obs", content_hash = "h", dataset_key = "k", signature = "s",
+                       method = c(calcofi4db:::.PUBLISH_SIG_METHOD, "colsum/1")), f, row.names = FALSE)
+  expect_equal(nrow(calcofi4db:::.publish_read_sig_cache(f)), 1)
+})

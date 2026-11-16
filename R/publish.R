@@ -35,6 +35,9 @@ PUBLISH_RECORD_VOLATILE <- c("objects", "since_version", "distributions", "regis
 
 # every row of the signature cache has these columns
 .PUBLISH_SIG_COLS <- c("table", "content_hash", "dataset_key", "signature")
+# the signature rule a cached row was computed with: a row from another rule is never reused
+# (4.42.0 added the ordered column names and types to every signature)
+.PUBLISH_SIG_METHOD <- "colsum+schema/2"
 
 #' Per-dataset row signatures of a release's objects
 #'
@@ -101,6 +104,7 @@ publish_object_signatures <- function(con, catalog, tables, owners = NULL, cache
   }
   if (length(fresh) && !is.null(cache)) {
     all <- rbind(cached, do.call(rbind, fresh))
+    all$method <- .PUBLISH_SIG_METHOD
     all <- all[order(all$table, all$content_hash, all$dataset_key), , drop = FALSE]
     dir.create(dirname(cache), recursive = TRUE, showWarnings = FALSE)
     utils::write.csv(all, cache, row.names = FALSE, na = "")
@@ -186,7 +190,8 @@ publish_table_signatures <- function(con, tables, via = list()) {
   d <- tryCatch(utils::read.csv(cache, colClasses = "character", na.strings = character()),
                 error = function(e) empty)
   if (!all(.PUBLISH_SIG_COLS %in% names(d))) return(empty)
-  d[, .PUBLISH_SIG_COLS, drop = FALSE]
+  if (!"method" %in% names(d)) return(empty)
+  d[d$method == .PUBLISH_SIG_METHOD, .PUBLISH_SIG_COLS, drop = FALSE]
 }
 
 #' One dataset's data inputs, table by table
@@ -337,7 +342,7 @@ publish_fingerprint <- function(data = character(), metadata = list(), code = ch
 #' workflows' RELEASES.md.
 #' @export
 #' @concept publish
-CC_PUBLISH_FORMAT <- list(zip = "1", netcdf = "1", edi = "1", dwca = "1")
+CC_PUBLISH_FORMAT <- list(zip = "1", netcdf = "2", edi = "1", dwca = "1")
 
 #' Content-addressed path of a published object
 #'
@@ -458,4 +463,46 @@ publish_upload_status <- function(content_hash, uploaded_hash = NA_character_,
                    paste0("changed since ", ifelse(is.na(uv) | !nzchar(uv), "last upload", uv)))))
   data.frame(upload_status = status, needs_upload = built & (!up | uh != ch),
              stringsAsFactors = FALSE)
+}
+
+#' Which published objects to thin, by the release archive's own policy
+#'
+#' The publishers' [thin_plan()]: the releases [thin_plan()] keeps (consolidated, promoted,
+#' its predecessor) keep every published object their manifests list, and the current
+#' manifest's objects are always kept; any other content-addressed object is a candidate.
+#' Objects from before content-addressing (version-named folders and archives) are listed as
+#' `legacy`: kept when their version is a kept release, a candidate otherwise. A candidate
+#' carries the Zenodo DOI of the release it was built from, so the history that named it still
+#' leads to the same data. Never marks an object a kept manifest references.
+#'
+#' @param objects data frame: `path`, `bytes`, `legacy` (logical), `version` (the release a
+#'   legacy object is named for; NA for content-addressed)
+#' @param references data frame: `version` (a release, or `"current"`), `path` (an object its
+#'   manifest lists)
+#' @param releases data frame from [thin_plan()] (`version`, `keep`), with `doi` when known
+#' @return `objects` plus `keep`, `reason`, `since` (for a content-addressed object, the oldest
+#'   release that references it), `doi`.
+#' @export
+#' @concept publish
+publish_thin_plan <- function(objects, references, releases) {
+  stopifnot(all(c("path", "bytes", "legacy", "version") %in% names(objects)),
+            all(c("version", "path") %in% names(references)), all(c("version", "keep") %in% names(releases)))
+  kept_v <- releases$version[releases$keep]
+  ref_kept <- unique(references$path[references$version %in% c("current", kept_v)])
+  first_ref <- tapply(references$version[references$version != "current"],
+                      references$path[references$version != "current"], min)
+  objects$since <- ifelse(objects$legacy, objects$version, unname(first_ref[objects$path]))
+  objects$keep <- ifelse(objects$legacy,
+                         objects$version %in% kept_v | objects$path %in% ref_kept,
+                         objects$path %in% ref_kept)
+  objects$reason <- ifelse(objects$keep,
+    ifelse(objects$path %in% references$path[references$version == "current"], "current manifest",
+           ifelse(objects$legacy & objects$version %in% kept_v, "legacy object of a kept release",
+                  "listed by a kept release")),
+    ifelse(objects$legacy, "legacy object of a thinned release", "listed only by thinned releases"))
+  objects$reason[!objects$keep & !objects$legacy & is.na(objects$since)] <- "listed by no manifest"
+  doi <- if ("doi" %in% names(releases)) stats::setNames(releases$doi, releases$version) else character()
+  objects$doi <- unname(doi[objects$since])
+  stopifnot("a kept manifest's object was marked for deletion" = !any(!objects$keep & objects$path %in% ref_kept))
+  objects
 }
