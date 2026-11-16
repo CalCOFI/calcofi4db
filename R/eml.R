@@ -475,13 +475,18 @@ dataset_gear <- function(gear, dataset_key) {
 #' @param release the `release` block of `datasets.json` (version, date, citation);
 #'   defaults to the record's own `release` element when it carries one
 #' @param gear the tibble from [read_gear_registry()], or NULL
+#' @param unstated_rights when the record states no licence, write an `intellectualRights`
+#'   that says so plainly ([eml_rights_unstated()]) instead of leaving it out — the EDI
+#'   publisher's explicit override (`CALCOFI_EDI_ALLOW_NO_LICENSE`), so a package can be built,
+#'   staged and inspected; [check_eml()] then reports `license_unstated` (a warning) in place of
+#'   `no_license`. Never names a licence. Default FALSE.
 #' @return A named list ready for `EML::write_eml()`, carrying an
 #'   `"eml_notes"` attribute (which fallbacks were used) that [check_eml()] reads.
 #' @export
 #' @concept eml
 #' @seealso [check_eml()], [write_eml_files()]
 build_eml <- function(record, sidecar = NULL, meta = NULL, coverage = NULL, release = NULL,
-                      gear = NULL) {
+                      gear = NULL, unstated_rights = FALSE) {
   stopifnot(is.list(record), nzchar(.s(record[["dataset_key"]])))
   key <- .s(record[["dataset_key"]])
   meta <- if (is.null(meta)) NULL else .read_json(meta)
@@ -541,6 +546,9 @@ build_eml <- function(record, sidecar = NULL, meta = NULL, coverage = NULL, rele
     if (!is.null(lic_nm) && !is.null(lic_url) && !identical(lic_id, "custom"))
       ds$licensed <- list(licenseName = lic_nm, url = lic_url, identifier = lic_id)
   }
+  # the override: no licence on the record, said in so many words (never a licence's name)
+  if (is.null(ds$intellectualRights) && isTRUE(unstated_rights))
+    ds$intellectualRights <- list(para = I(.xml_esc(eml_rights_unstated(record))))
   page <- .chr_or_null(record[["links"]]$page)
   if (!is.null(page))
     ds$distribution <- list(scope = "document",
@@ -662,6 +670,9 @@ write_eml_files <- function(docs, dir) {
 #' * `no_license` — no `license` on the record (exempt while a licence question is open).
 #' * `license_not_linked` (warn) — a licence stated as plain text with no `<ulink url=…>`, which
 #'   GBIF's parser cannot read (the record has no `license_url`).
+#' * `license_unstated` (warn) — no licence on the record, and the document says so plainly
+#'   (`build_eml(unstated_rights = TRUE)`, [eml_rights_unstated()]); a deposit is then the
+#'   publisher's explicit choice, not a gap it failed to notice.
 #' * `short_abstract` — under 20 words (EDI's guidance; the record's own text, not a stub).
 #' * `creator_from_provider` — the creator is the provider organization, because
 #'   the record names no person.
@@ -683,6 +694,7 @@ eml_findings <- function() c(
   no_pub_date             = "error",
   no_license              = "error",
   license_not_linked      = "warn",
+  license_unstated        = "warn",
   no_geographic_coverage  = "error",
   no_temporal_coverage    = "error",
   no_data_table           = "error",
@@ -762,6 +774,8 @@ check_eml <- function(doc, path = NULL, record = NULL, validate = TRUE) {
     }
     if (!nzchar(.s(ds[["pubDate"]]))) row("no_pub_date", "dataset/pubDate is empty (no release_date)")
     if (is.null(ds[["intellectualRights"]])) row("no_license", "no intellectualRights (attribution.license is null)")
+    else if (any(grepl(EML_RIGHTS_UNSTATED_MARK, unlist(ds[["intellectualRights"]]), fixed = TRUE)))
+      row("license_unstated", "intellectualRights says no licence has been established (the override); the record names none")
     else if (!any(grepl("<ulink url=", unlist(ds[["intellectualRights"]]), fixed = TRUE)))
       row("license_not_linked", "intellectualRights has no <ulink url=...> (GBIF cannot read the licence; attribution.license_url is null)")
     if (!length(ds[["keywordSet"]])) row("no_keywords", "no keywordSet")
@@ -898,4 +912,27 @@ erddap_globals <- function(record) {
   x <- gsub(">", "&gt;", x, fixed = TRUE)
   x <- gsub('"', "&quot;", x, fixed = TRUE)
   gsub("'", "&apos;", x, fixed = TRUE)
+}
+
+
+#' @keywords internal
+EML_RIGHTS_UNSTATED_MARK <- "No licence has been established for this dataset."
+
+#' The rights statement for a dataset with no licence
+#'
+#' One paragraph that says no licence has been established, that CalCOFI does not assign one
+#' on a provider's behalf, and whom to ask — the same words as the download bundles'
+#' `LICENSE.txt` ([bundle_license()]). Never names a licence.
+#'
+#' @param record one dataset record from `datasets.json`
+#' @return Character, one paragraph.
+#' @export
+#' @concept eml
+eml_rights_unstated <- function(record) {
+  ct <- sub("^mailto:", "", .s(record[["attribution"]][["contact"]]))
+  who <- unique(c(if (nzchar(ct)) ct, "data@calcofi.io"))
+  paste(EML_RIGHTS_UNSTATED_MARK,
+        "Its provider has not stated the terms under which these data may be reused, and CalCOFI",
+        "does not assign a licence on a provider's behalf. To ask about reusing or redistributing",
+        sprintf("these data, write to %s.", paste(who, collapse = " or ")))
 }

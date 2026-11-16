@@ -10,7 +10,8 @@ build_eml(
   meta = NULL,
   coverage = NULL,
   release = NULL,
-  gear = NULL
+  gear = NULL,
+  unstated_rights = FALSE
 )
 }
 \arguments{
@@ -28,6 +29,12 @@ fields — \code{methods_md}, \code{study_extent}, \code{sampling_description},
 defaults to the record's own \code{release} element when it carries one}
 
 \item{gear}{the tibble from \code{\link[=read_gear_registry]{read_gear_registry()}}, or NULL}
+
+\item{unstated_rights}{when the record states no licence, write an \code{intellectualRights}
+that says so plainly (\code{\link[=eml_rights_unstated]{eml_rights_unstated()}}) instead of leaving it out — the EDI
+publisher's explicit override (\code{CALCOFI_EDI_ALLOW_NO_LICENSE}), so a package can be built,
+staged and inspected; \code{\link[=check_eml]{check_eml()}} then reports \code{license_unstated} (a warning) in place of
+\code{no_license}. Never names a licence. Default FALSE.}
 }
 \value{
 A named list ready for \code{EML::write_eml()}, carrying an

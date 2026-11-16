@@ -578,3 +578,33 @@ test_that("license_not_linked: a licence with no URL is plain text and is report
   expect_true("license_not_linked" %in% chk$finding)
   expect_equal(chk$level[chk$finding == "license_not_linked"], "warn")
 })
+
+test_that("license_unstated: the override says no licence is established, names none, and only warns", {
+  r <- min_record()
+  r$attribution$license <- NULL; r$attribution$license_name <- NULL; r$attribution$license_url <- NULL
+  r$attribution$contact <- "mailto:pi@x.example"
+  d <- build_eml(r, meta = min_meta(), release = min_release(), unstated_rights = TRUE)
+  ir <- unlist(d$dataset$intellectualRights)
+  expect_match(ir, "No licence has been established for this dataset.", fixed = TRUE)
+  expect_match(ir, "pi@x.example or data@calcofi.io", fixed = TRUE)
+  expect_false(any(grepl("Creative Commons|CC-BY|CC0|ulink", ir)))
+  expect_null(d$dataset$licensed)
+  chk <- check_eml(d, record = r, validate = FALSE)
+  expect_false("no_license" %in% chk$finding)
+  expect_equal(chk$level[chk$finding == "license_unstated"], "warn")
+  # off by default: no statement, the blocking finding
+  expect_true("no_license" %in% findings_of(build_eml(r, meta = min_meta(), release = min_release())))
+  # a record WITH a licence is untouched by the override
+  r2 <- min_record()
+  d2 <- build_eml(r2, meta = min_meta(), release = min_release(), unstated_rights = TRUE)
+  expect_false(any(grepl("No licence has been established", unlist(d2$dataset$intellectualRights), fixed = TRUE)))
+})
+
+test_that("the unstated-rights EML is schema-valid", {
+  skip_if_not_installed("EML")
+  r <- min_record()
+  r$attribution$license <- NULL; r$attribution$license_name <- NULL; r$attribution$license_url <- NULL
+  d <- build_eml(r, meta = min_meta(), release = min_release(), unstated_rights = TRUE)
+  f <- withr::local_tempfile(fileext = ".xml"); EML::write_eml(d, f)
+  expect_true(isTRUE(as.logical(EML::eml_validate(f))))
+})

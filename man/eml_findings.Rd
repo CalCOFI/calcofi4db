@@ -26,6 +26,9 @@ requires that the record could not supply.
 \item \code{no_license} — no \code{license} on the record (exempt while a licence question is open).
 \item \code{license_not_linked} (warn) — a licence stated as plain text with no \verb{<ulink url=…>}, which
 GBIF's parser cannot read (the record has no \code{license_url}).
+\item \code{license_unstated} (warn) — no licence on the record, and the document says so plainly
+(\code{build_eml(unstated_rights = TRUE)}, \code{\link[=eml_rights_unstated]{eml_rights_unstated()}}); a deposit is then the
+publisher's explicit choice, not a gap it failed to notice.
 \item \code{short_abstract} — under 20 words (EDI's guidance; the record's own text, not a stub).
 \item \code{creator_from_provider} — the creator is the provider organization, because
 the record names no person.
