@@ -1,3 +1,19 @@
+# calcofi4db 4.42.0
+
+- **Stable surrogate ids.** `obs_id`, `obs_attribute_id` and `sample_measurement_id` (and the
+  `obs_*_full` tables' `obs_id`) are no longer `ROW_NUMBER()` over the union of every dataset:
+  `assign_stable_ids()` derives each from the row's natural key (`stable_id_keys()`: for `obs` the
+  dataset, sample, measurement type, taxon, life stage and depth span) and an ordinal among rows
+  that share it (replicates), as the md5 cut to `CC_STABLE_ID_BITS` = 53 bits (exact in JavaScript
+  and JSON); collisions are re-salted deterministically. The same observation keeps its id in
+  every release whatever the row order, threads or other datasets; a corrected value, flag or
+  position keeps it, a corrected key field does not. `assemble_core_table(id_key =)` uses it and
+  `assemble_core()` passes the keys. `stable_id_crosswalk()` maps a previous release's ids to the
+  new ones. Before, a change to one dataset renumbered every later one (14 of the 16 `obs`
+  partitions that changed between v2026.11.12 and v2026.11.14 differed only in `obs_id`), and
+  ties let ids trade places, which shipped `calcofi_bottle` with `obs` and `obs_env` disagreeing
+  on 8,813,087 of 11,135,334 ids in v2026.11.14.
+
 # calcofi4db 4.41.0
 
 - **Published objects follow the release tables' content-addressing** (`R/release.R`: one

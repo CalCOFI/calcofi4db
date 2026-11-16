@@ -10,6 +10,7 @@ assemble_core_table(
   root = ".",
   id_col = NULL,
   order_by = NULL,
+  id_key = NULL,
   parquet_dir = cc_stage_path("parquet"),
   exclude = release_excluded_datasets(root)
 )
@@ -23,8 +24,11 @@ assemble_core_table(
 
 \item{id_col}{surrogate id column to renumber globally (NULL to keep as-is)}
 
-\item{order_by}{optional ORDER BY used when renumbering, so ids are stable
-across re-runs of unchanged data}
+\item{order_by}{optional ORDER BY used when renumbering by row number (ignored
+when \code{id_key} is given)}
+
+\item{id_key}{the natural key a stable id is derived from (\code{\link[=stable_id_key_for]{stable_id_key_for()}});
+NULL renumbers by row number}
 
 \item{parquet_dir}{directory holding the per-dataset output dirs. Defaults
 to the local staging root (see \code{\link[=cc_stage_dir]{cc_stage_dir()}}), where the bulk parquet
@@ -37,8 +41,10 @@ lives; an absolute path is used as-is, a relative one is resolved against
 (invisibly) the row count written, or 0 when no shard exists
 }
 \description{
-UNIONs every dataset's shard into a single table. Surrogate ids are renumbered
-globally after the union (each ingest numbers from 1 within its own shard, so
-the raw ids collide across datasets).
+UNIONs every dataset's shard into a single table. Surrogate ids are reassigned
+after the union (each ingest numbers from 1 within its own shard, so the raw ids
+collide across datasets): from the row's natural key when \code{id_key} is given
+(\code{\link[=assign_stable_ids]{assign_stable_ids()}}, 4.42.0 — the same row keeps its id in every release), else
+by \code{ROW_NUMBER()} over \code{order_by}.
 }
 \concept{shards}

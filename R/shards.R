@@ -60,16 +60,20 @@ core_shard_paths <- function(table, root = ".", parquet_dir = cc_stage_path("par
 
 #' Assemble one core table from its per-dataset shards
 #'
-#' UNIONs every dataset's shard into a single table. Surrogate ids are renumbered
-#' globally after the union (each ingest numbers from 1 within its own shard, so
-#' the raw ids collide across datasets).
+#' UNIONs every dataset's shard into a single table. Surrogate ids are reassigned
+#' after the union (each ingest numbers from 1 within its own shard, so the raw ids
+#' collide across datasets): from the row's natural key when `id_key` is given
+#' ([assign_stable_ids()], 4.42.0 — the same row keeps its id in every release), else
+#' by `ROW_NUMBER()` over `order_by`.
 #'
 #' @param con a DuckDB connection
 #' @param table core table name
 #' @param root workflows repo root
 #' @param id_col surrogate id column to renumber globally (NULL to keep as-is)
-#' @param order_by optional ORDER BY used when renumbering, so ids are stable
-#'   across re-runs of unchanged data
+#' @param order_by optional ORDER BY used when renumbering by row number (ignored
+#'   when `id_key` is given)
+#' @param id_key the natural key a stable id is derived from ([stable_id_key_for()]);
+#'   NULL renumbers by row number
 #' @param parquet_dir directory holding the per-dataset output dirs. Defaults
 #'   to the local staging root (see [cc_stage_dir()]), where the bulk parquet
 #'   lives; an absolute path is used as-is, a relative one is resolved against
@@ -79,7 +83,7 @@ core_shard_paths <- function(table, root = ".", parquet_dir = cc_stage_path("par
 #' @export
 #' @concept shards
 assemble_core_table <- function(con, table, root = ".", id_col = NULL,
-                                order_by = NULL, parquet_dir = cc_stage_path("parquet"),
+                                order_by = NULL, id_key = NULL, parquet_dir = cc_stage_path("parquet"),
                                 exclude = release_excluded_datasets(root)) {
   paths <- core_shard_paths(table, root, parquet_dir, exclude = exclude)
   if (!length(paths)) {
@@ -93,6 +97,12 @@ assemble_core_table <- function(con, table, root = ".", id_col = NULL,
   DBI::dbExecute(con, glue::glue("DROP TABLE IF EXISTS {table}"))
   if (is.null(id_col)) {
     DBI::dbExecute(con, glue::glue("CREATE TABLE {table} AS {sel}"))
+  } else if (!is.null(id_key)) {
+    DBI::dbExecute(con, glue::glue("CREATE TABLE {table} AS {sel}"))
+    r <- assign_stable_ids(con, table, id_col, id_key)
+    message(glue::glue("{table}: stable {id_col} from ({paste(id_key, collapse = ', ')}); ",
+                       "{format(r$n_dup_keys, big.mark = ',')} repeated key(s) numbered, ",
+                       "{r$n_collisions} collision(s) re-salted"))
   } else {
     ord <- if (is.null(order_by)) "" else glue::glue("ORDER BY {order_by}")
     # renumber the surrogate id across the reassembled shards
@@ -212,14 +222,14 @@ supplemental_core_tables <- function(root = ".", which = TRUE) {
     vapply(hit, function(t) as.character(t$table), character(1))
   }), use.names = FALSE)
   tbls <- unique(tbls %||% character())
-  # obs-shaped only: assemble_core() renumbers obs_id and orders by core columns
+  # obs-shaped only: assemble_core() gives obs_id from the natural key (stable_id_keys())
   sort(grep("^obs_", tbls, value = TRUE))
 }
 
 #' Assemble the whole consolidated core from the ingest shards
 #'
 #' Convenience wrapper: `sample`, `obs`, `obs_attribute`, `sample_measurement`
-#' (surrogate ids renumbered globally), `sample_track` (when any shard has one), the supplemental `obs_ctd_full`, and the
+#' (surrogate ids from each row's natural key, [assign_stable_ids()]), `sample_track` (when any shard has one), the supplemental `obs_ctd_full`, and the
 #' taxa references (`taxon` merged in dataset order; `dataset_taxon` /`taxon_group`
 #' deduplicated). Errors if `sample_key` is not globally unique — the namespacing
 #' guarantee the whole model rests on.
@@ -258,16 +268,14 @@ assemble_core <- function(con, root = ".", supplemental = TRUE,
          paste(sprintf("%s (x%d)", dup$sample_key, dup$n), collapse = "; "))
 
   out$obs <- assemble_core_table(
-    con, "obs", root, id_col = "obs_id",
-    order_by = "dataset_key, grid_key NULLS LAST, depth_min_m NULLS LAST, measurement_type",
+    con, "obs", root, id_col = "obs_id", id_key = stable_id_key_for("obs"),
     parquet_dir = parquet_dir, exclude = exclude)
   out$obs_attribute <- assemble_core_table(
-    con, "obs_attribute", root, id_col = "obs_attribute_id",
-    order_by = "dataset_key, sample_key, measurement_type, bin_value NULLS LAST",
+    con, "obs_attribute", root, id_col = "obs_attribute_id", id_key = stable_id_key_for("obs_attribute"),
     parquet_dir = parquet_dir, exclude = exclude)
   out$sample_measurement <- assemble_core_table(
     con, "sample_measurement", root, id_col = "sample_measurement_id",
-    order_by = "dataset_key, sample_key, measurement_type",
+    id_key = stable_id_key_for("sample_measurement"),
     parquet_dir = parquet_dir, exclude = exclude)
   # a path per sample (4.35.0): only the datasets that have one write the shard
   out$sample_track <- assemble_core_table(
@@ -286,8 +294,7 @@ assemble_core <- function(con, root = ".", supplemental = TRUE,
   # release while the ingest still writes it.
   for (t in supplemental_core_tables(root, supplemental))
     out[[t]] <- assemble_core_table(
-      con, t, root, id_col = "obs_id",
-      order_by = "cruise_key, grid_key NULLS LAST, depth_min_m NULLS LAST, measurement_type",
+      con, t, root, id_col = "obs_id", id_key = stable_id_key_for(t),
       parquet_dir = parquet_dir, exclude = exclude)
 
   out$taxon <- merge_taxon_shards(
