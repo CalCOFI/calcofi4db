@@ -607,4 +607,7 @@ test_that("the unstated-rights EML is schema-valid", {
   d <- build_eml(r, meta = min_meta(), release = min_release(), unstated_rights = TRUE)
   f <- withr::local_tempfile(fileext = ".xml"); EML::write_eml(d, f)
   expect_true(isTRUE(as.logical(EML::eml_validate(f))))
+  x <- paste(readLines(f), collapse = "\n")
+  expect_false(grepl("&amp;apos;", x, fixed = TRUE))                     # escaped once, not twice
+  expect_match(xml2::xml_text(xml2::xml_find_first(xml2::read_xml(f), "//intellectualRights")), "a provider's behalf", fixed = TRUE)
 })

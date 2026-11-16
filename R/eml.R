@@ -548,7 +548,7 @@ build_eml <- function(record, sidecar = NULL, meta = NULL, coverage = NULL, rele
   }
   # the override: no licence on the record, said in so many words (never a licence's name)
   if (is.null(ds$intellectualRights) && isTRUE(unstated_rights))
-    ds$intellectualRights <- list(para = I(.xml_esc(eml_rights_unstated(record))))
+    ds$intellectualRights <- list(para = eml_rights_unstated(record))   # plain text: the writer escapes it
   page <- .chr_or_null(record[["links"]]$page)
   if (!is.null(page))
     ds$distribution <- list(scope = "document",
