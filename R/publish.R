@@ -342,7 +342,7 @@ publish_fingerprint <- function(data = character(), metadata = list(), code = ch
 #' workflows' RELEASES.md.
 #' @export
 #' @concept publish
-CC_PUBLISH_FORMAT <- list(zip = "1", netcdf = "2", edi = "1", dwca = "1")
+CC_PUBLISH_FORMAT <- list(zip = "2", netcdf = "2", edi = "1", dwca = "1")
 
 #' Content-addressed path of a published object
 #'

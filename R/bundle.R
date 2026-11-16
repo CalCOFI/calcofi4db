@@ -836,6 +836,15 @@ bundle_zip <- function(root, files, zip_path, stamp, compression_level = 6L) {
   invisible(zip_path)
 }
 
+# Excel keeps 15 significant digits: a stable 53-bit id (obs_id, up to 16 digits) would display
+# rounded and compare equal to its neighbours, so an *_id column too long for that is text
+.xlsx_ids_as_text <- function(df) {
+  for (cn in grep("_id$", names(df), value = TRUE))
+    if (is.numeric(df[[cn]]) && any(abs(df[[cn]]) >= 1e15, na.rm = TRUE))
+      df[[cn]] <- ifelse(is.na(df[[cn]]), NA_character_, format(df[[cn]], scientific = FALSE, trim = TRUE))
+  df
+}
+
 # libxlsxwriter stamps docProps/core.xml with the wall clock: rewrite it to the fixed instant
 # and re-zip the workbook member by member in its own order, so a workbook is reproducible too
 .xlsx_fix_time <- function(path, stamp) {
@@ -947,7 +956,7 @@ write_bundle <- function(con, record, release, tables, plan, out_dir,
         sheets <- c(
           list(README = data.frame(README = strsplit(readme, "\n", fixed = TRUE)[[1]], stringsAsFactors = FALSE)),
           stats::setNames(lapply(tables$table, function(tb)
-            DBI::dbGetQuery(con, sprintf("SELECT * FROM %s", .q(paste0(prefix, tb))))), tables$table),
+            .xlsx_ids_as_text(DBI::dbGetQuery(con, sprintf("SELECT * FROM %s", .q(paste0(prefix, tb)))))), tables$table),
           list(columns = cols))
         writexl::write_xlsx(sheets, p)
         .xlsx_fix_time(p, stamp)

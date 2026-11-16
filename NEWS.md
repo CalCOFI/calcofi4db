@@ -29,6 +29,8 @@
 - `obs_wide_sql(replicate_col =, replicate_by =)`: several values of one type in one grain group
   are numbered and each written, instead of `MAX()` keeping one (722 calcofi_dic values were
   dropped from its netCDF); `CC_PUBLISH_FORMAT[["netcdf"]]` is "2".
+- A download workbook writes an `*_id` column of 16+ digits as text (Excel keeps 15, so a stable
+  `obs_id` would display rounded); `CC_PUBLISH_FORMAT[["zip"]]` is "2".
 
 # calcofi4db 4.41.0
 

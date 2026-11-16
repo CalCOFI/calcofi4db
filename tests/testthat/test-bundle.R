@@ -419,3 +419,10 @@ test_that("a curated distribution.csv row cannot claim kind bundle (record-only,
 test_that("STAC reads a bundle as application/zip data", {
   expect_equal(.stac_media_type("https://x.example/calcofi_dic_v2026.11.14_csv.zip"), "application/zip")
 })
+
+test_that("an id too long for Excel's 15 digits is written as text in the workbook", {
+  d <- data.frame(obs_id = c(3500207122431234, 12), other_id = c(5, 6), v = c(1.5, 2))
+  x <- calcofi4db:::.xlsx_ids_as_text(d)
+  expect_type(x$obs_id, "character"); expect_equal(x$obs_id[1], "3500207122431234")
+  expect_type(x$other_id, "double"); expect_type(x$v, "double")
+})
