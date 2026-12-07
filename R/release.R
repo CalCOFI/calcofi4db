@@ -214,6 +214,18 @@ canonical_path <- function(table, content_hash, partition_by = NULL,
 # a short, filesystem-safe digest of the (long) row-signature string
 .short_sig <- function(sig) substr(digest::digest(sig, algo = "sha256", serialize = FALSE), 1, 32)
 
+# the directory name DuckDB (and Hive) give the rows whose partition value is NULL
+.HIVE_NULL_PARTITION <- "__HIVE_DEFAULT_PARTITION__"
+
+# the short signature of one partition, looked up by the value in its file path;
+# NULL rows sit under __HIVE_DEFAULT_PARTITION__ and their signature is named NA;
+# NA when the table holds no such partition
+.partition_sig <- function(sigs, v) {
+  s <- if (identical(v, .HIVE_NULL_PARTITION)) sigs[is.na(names(sigs))] else
+    sigs[!is.na(names(sigs)) & names(sigs) == v]
+  if (length(s) != 1) NA_character_ else .short_sig(s[[1]])
+}
+
 #' Describe the objects an exported table consists of
 #'
 #' One row per parquet object with its bytes, `sha256`, `content_hash` (row
@@ -258,7 +270,7 @@ release_objects <- function(con, table, dir_out, files, version, partition_by = 
                         rel_path = sprintf("%s/%s=%s/data_0.parquet", table, partition_by, pv),
                         local_path = file.path(dir_out, files$rel_path),
                         bytes = files$bytes,
-                        content_hash = vapply(pv, function(v) .short_sig(sigs[[v]]), "",
+                        content_hash = vapply(pv, function(v) .partition_sig(sigs, v), "",
                                               USE.NAMES = FALSE))
     if (anyNA(d$content_hash))
       stop("partition value(s) in files but not in the table: ",
