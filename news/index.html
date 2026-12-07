@@ -43,7 +43,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.44.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.44.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,6 +77,11 @@
       <small>Source: <a href="https://github.com/calcofi/calcofi4db/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="4.44.1" id="calcofi4db-4441">calcofi4db 4.44.1<a class="anchor" aria-label="anchor" href="#calcofi4db-4441"></a></h2>
+<ul><li>
+<strong><code><a href="../reference/release_objects.html">release_objects()</a></code> handles a NULL partition value.</strong> Rows whose partition column is NULL are written under <code>__HIVE_DEFAULT_PARTITION__</code>; their content hash is now looked up as the NULL group’s, where the lookup by path value stopped the freeze with “subscript out of bounds”. <code>obs_bottle_full</code> (partitioned by <code>cruise_key</code>) is the first released table with such rows: 352 bottles of 1962-1983 have no <code>cruise_key</code>. Hive readers (DuckDB) read the partition back as NULL. A path value the table lacks is now reported by name.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="4.44.0" id="calcofi4db-4440">calcofi4db 4.44.0<a class="anchor" aria-label="anchor" href="#calcofi4db-4440"></a></h2>
 <ul><li>

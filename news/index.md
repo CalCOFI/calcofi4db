@@ -1,5 +1,17 @@
 # Changelog
 
+## calcofi4db 4.44.1
+
+- **[`release_objects()`](https://calcofi.io/calcofi4db/reference/release_objects.md)
+  handles a NULL partition value.** Rows whose partition column is NULL
+  are written under `__HIVE_DEFAULT_PARTITION__`; their content hash is
+  now looked up as the NULL group’s, where the lookup by path value
+  stopped the freeze with “subscript out of bounds”. `obs_bottle_full`
+  (partitioned by `cruise_key`) is the first released table with such
+  rows: 352 bottles of 1962-1983 have no `cruise_key`. Hive readers
+  (DuckDB) read the partition back as NULL. A path value the table lacks
+  is now reported by name.
+
 ## calcofi4db 4.44.0
 
 - **`obs_bottle_full`, a third supplemental full-resolution table.**
