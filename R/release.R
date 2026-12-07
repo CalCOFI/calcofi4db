@@ -69,6 +69,10 @@ release_sort_keys <- function(core_sort = c("grid_key NULLS LAST", "depth_min_m 
                               order_by = c("cruise_key", core_sort, "obs_id")),
     obs_mets_full      = list(partition_by = "cruise_key",
                               order_by = c("cruise_key", core_sort, "obs_id")),
+    # every bottle record with its RecInd (rec_ind), incl. the interpolated 5/6/7 that
+    # calcofi_bottle keeps out of `obs` (Rasmus Swalethorp, 2026-12-04)
+    obs_bottle_full    = list(partition_by = "cruise_key",
+                              order_by = c("cruise_key", core_sort, "obs_id")),
     dataset            = list(partition_by = NULL, order_by = "dataset_key"),
     spatial            = list(partition_by = NULL, order_by = "spatial_key"),
     spatial_attribute  = list(partition_by = NULL, order_by = c("spatial_key", "fld")),

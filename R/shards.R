@@ -281,7 +281,7 @@ merge_taxon_shards <- function(con, root = ".",
 #'
 #' Reads every ingest's `calcofi.tables_owned` and returns the tables flagged
 #' `supplemental: true` — the full-resolution products that ship alongside the
-#' thinned core (`obs_ctd_full`, `obs_mets_full`), hosted and tagged to the
+#' thinned core (`obs_ctd_full`, `obs_mets_full`, `obs_bottle_full`), hosted and tagged to the
 #' release but hidden from the default table list and the ERD.
 #'
 #' @param root workflows repo root.
@@ -301,7 +301,7 @@ merge_taxon_shards <- function(con, root = ".",
 #' @concept shards
 #' @examples
 #' \dontrun{
-#' supplemental_core_tables("workflows")   # "obs_ctd_full" "obs_mets_full"
+#' supplemental_core_tables("workflows")   # "obs_bottle_full" "obs_ctd_full" "obs_mets_full"
 #' }
 supplemental_core_tables <- function(root = ".", which = TRUE) {
   if (isFALSE(which)) return(character())
@@ -443,6 +443,7 @@ check_id_blocks <- function(con, id_blocks,
                             tables = c(obs = "obs_id", obs_attribute = "obs_attribute_id",
                                        sample_measurement = "sample_measurement_id",
                                        obs_ctd_full = "obs_id", obs_mets_full = "obs_id",
+                                       obs_bottle_full = "obs_id",
                                        sample_root = "root_id")) {
   have <- DBI::dbGetQuery(con, "SELECT table_name, column_name FROM information_schema.columns")
   out <- list()

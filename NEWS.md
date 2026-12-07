@@ -1,3 +1,12 @@
+# calcofi4db 4.44.0
+
+- **`obs_bottle_full`, a third supplemental full-resolution table.** `calcofi_bottle` now keeps
+  the bottle database's interpolated and extra records (RecInd 5, 6, 7 and the two RecInd 4) out
+  of `obs`, so nothing derived from it uses them, and ships every bottle record with its
+  `rec_ind` in `obs_bottle_full` (Rasmus Swalethorp, 2026-12-04). `release_sort_keys()`
+  partitions it by `cruise_key` like `obs_ctd_full` and `obs_mets_full`,
+  `core_relationships()` keys it on `obs_id`, and `check_id_blocks()` checks its ids by default.
+
 # calcofi4db 4.43.0
 
 - **A surrogate id now changes only when its own dataset's rows change.** Through release
