@@ -97,6 +97,34 @@ test_that("release_objects(): content_hash ignores order and provenance, per-par
   expect_equal(nrow(os), 1); expect_true(is.na(os$partition_by))
 })
 
+test_that("release_objects(): a NULL partition value gets its own hash (obs_bottle_full, v2026.12.07)", {
+  # 352 bottles of 1962-1983 have no cruise_key; partitioned by cruise_key their rows
+  # sit under __HIVE_DEFAULT_PARTITION__, and the lookup by path value failed
+  con <- rl_con(); rl_fixture(con, 3)
+  DBI::dbExecute(con, "UPDATE obs SET dataset_key = NULL WHERE dataset_key = 'c_z'")
+  d <- withr::local_tempdir()
+  files <- export_release_parquet(con, "obs", file.path(d, "obs"), ob$order_by, partition_by = "dataset_key")
+  o <- release_objects(con, "obs", d, files, "v2026.12.07", partition_by = "dataset_key")
+  expect_equal(nrow(o), 3)
+  expect_setequal(o$partition_value, c("a_x", "b_y", "__HIVE_DEFAULT_PARTITION__"))
+  expect_false(anyNA(o$content_hash))
+  expect_equal(length(unique(o$content_hash)), 3)
+  # the hash is the NULL rows' own: change one of them and only it moves
+  DBI::dbExecute(con, "UPDATE obs SET measurement_value = measurement_value + 1
+    WHERE obs_id = (SELECT min(obs_id) FROM obs WHERE dataset_key IS NULL)")
+  files2 <- export_release_parquet(con, "obs", file.path(d, "obs2"), ob$order_by, partition_by = "dataset_key")
+  o2 <- release_objects(con, "obs", d, files2, "v2026.12.08", partition_by = "dataset_key")
+  ch <- function(o, pv) o$content_hash[o$partition_value == pv]
+  expect_equal(ch(o2, "a_x"), ch(o, "a_x"))
+  expect_false(ch(o2, "__HIVE_DEFAULT_PARTITION__") == ch(o, "__HIVE_DEFAULT_PARTITION__"))
+  # a canonical path for it reads back as NULL through hive partitioning
+  expect_match(canonical_path("obs", ch(o, "__HIVE_DEFAULT_PARTITION__"), "dataset_key",
+                              "__HIVE_DEFAULT_PARTITION__"), "dataset_key=__HIVE_DEFAULT_PARTITION__/")
+  # a value in the files that the table lacks is named, not a subscript error
+  sigs <- calcofi4db:::.partition_content_hashes(con, "obs", "dataset_key")
+  expect_true(is.na(calcofi4db:::.partition_sig(sigs, "nope")))
+})
+
 test_that("freeze_plan() + build_release_catalog(): since is inherited, unchanged objects are copied/exist", {
   con <- rl_con(); rl_fixture(con, 3)
   d <- withr::local_tempdir()
