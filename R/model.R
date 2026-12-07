@@ -778,6 +778,7 @@ core_relationships <- function(tables) {
     obs_env            = "obs_id",
     obs_ctd_full       = "obs_id",
     obs_mets_full      = "obs_id",
+    obs_bottle_full    = "obs_id",
     sample_root        = "root_id",
     sample_spatial     = c("root_sample_key", "spatial_key"),
     spatial            = "spatial_key",

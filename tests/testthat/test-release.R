@@ -271,3 +271,11 @@ test_that("ichthyo_net (swfsc_ichthyo's net side + tow number table) is a keyed,
   expect_length(Filter(function(e) e$table == "ichthyo_net",
                        core_relationships("ichthyo_net")$foreign_keys), 0)
 })
+
+test_that("obs_bottle_full is keyed and partitioned like the other supplemental tables", {
+  sk <- release_sort_keys()
+  expect_identical(sk$obs_bottle_full$partition_by, "cruise_key")
+  expect_identical(sk$obs_bottle_full$order_by, sk$obs_ctd_full$order_by)
+  expect_identical(core_relationships("obs_bottle_full")$primary_keys$obs_bottle_full, "obs_id")
+  expect_identical(eval(formals(check_id_blocks)$tables)[["obs_bottle_full"]], "obs_id")
+})
