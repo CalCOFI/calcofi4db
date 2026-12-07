@@ -43,7 +43,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.43.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.44.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,6 +77,11 @@
       <small>Source: <a href="https://github.com/calcofi/calcofi4db/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="4.44.0" id="calcofi4db-4440">calcofi4db 4.44.0<a class="anchor" aria-label="anchor" href="#calcofi4db-4440"></a></h2>
+<ul><li>
+<strong><code>obs_bottle_full</code>, a third supplemental full-resolution table.</strong> <code>calcofi_bottle</code> now keeps the bottle database’s interpolated and extra records (RecInd 5, 6, 7 and the two RecInd 4) out of <code>obs</code>, so nothing derived from it uses them, and ships every bottle record with its <code>rec_ind</code> in <code>obs_bottle_full</code> (Rasmus Swalethorp, 2026-12-04). <code><a href="../reference/release_sort_keys.html">release_sort_keys()</a></code> partitions it by <code>cruise_key</code> like <code>obs_ctd_full</code> and <code>obs_mets_full</code>, <code><a href="../reference/core_relationships.html">core_relationships()</a></code> keys it on <code>obs_id</code>, and <code><a href="../reference/check_id_blocks.html">check_id_blocks()</a></code> checks its ids by default.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="4.43.0" id="calcofi4db-4430">calcofi4db 4.43.0<a class="anchor" aria-label="anchor" href="#calcofi4db-4430"></a></h2>
 <ul><li>
