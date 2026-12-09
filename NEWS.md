@@ -1,3 +1,17 @@
+# calcofi4db (unreleased; the integrator assigns the version)
+
+- **`profile_interp_1m()` and `profile_sampling()`: bottle profiles on a 1 m grid.** The rule for
+  the 1 m bottle table Rasmus Swalethorp asked for (2026-12-07): each cast x variable (tidy long
+  rows) is interpolated linearly to every whole metre between its shallowest and deepest bottle,
+  never beyond them; a bottle depth keeps its value exactly, a one-bottle profile yields only its
+  own depth, flagged (8/9), missing and non-finite values are dropped per variable and shared
+  depths averaged (the cleaning of `ctd_mld()` / `profile_threshold_depth()`). Each row carries
+  `gap_m`, the distance between its bracketing bottles. `profile_sampling()` gives, per cast x
+  variable, the number of bottles, the largest gap, the depth range and, for named layers, the
+  bottles inside each layer and the largest gap overlapping it. Over the whole bottle record
+  (v2026.12.07 staging, RecInd 3/5) temperature alone is 549,381 bottles -> 19,977,722 rows in
+  24 s on a laptop.
+
 # calcofi4db 4.44.1
 
 - **`release_objects()` handles a NULL partition value.** Rows whose partition column is NULL
