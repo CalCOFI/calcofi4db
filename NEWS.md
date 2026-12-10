@@ -1,3 +1,11 @@
+# calcofi4db 4.44.2
+
+- **`zenodo_doi_for_tag()` asks Zenodo for the version by name.** Its fallback listed every
+  version of the concept and looked for the tag among them, but Zenodo returns 25 records a
+  page in no stable order. v2026.12.09 was the concept's 26th version, so the listing left one
+  out at random and the release's DOI was reported as not minted when it was. The query is now
+  `conceptdoi:"…" AND metadata.version:"<tag>"`, which answers with that one record.
+
 # calcofi4db 4.44.1
 
 - **`release_objects()` handles a NULL partition value.** Rows whose partition column is NULL

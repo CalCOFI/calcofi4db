@@ -458,6 +458,14 @@ test_that("zenodo_record_for_tag() finds the record by its GitHub tree identifie
   fetch2 <- fake_fetch(list("related.identifier" = '{"hits":{"hits":[]}}', "conceptdoi" = j2))
   expect_equal(zenodo_doi_for_tag("v2026.09.03-alpha", fetch = fetch2)$doi, "10.5281/zenodo.22281995")
   expect_null(zenodo_doi_for_tag("v2099.01.01", fetch = fetch2))
+  # regression, v2026.12.09: the concept had 26 versions and Zenodo pages a listing at 25, so the
+  # fallback asks for the version by name and never depends on which page a record lands on
+  asked <- utils::URLdecode(attr(fetch2, "asked")())
+  expect_true(any(grepl(
+    'conceptdoi:"10.5281/zenodo.22281994" AND metadata.version:"v2026.09.03-alpha"', asked, fixed = TRUE)))
+  fetch3 <- fake_fetch(list("related.identifier" = '{"hits":{"hits":[]}}',
+                            "metadata.version%3A%22v2026.09.03-alpha%22" = j2))
+  expect_equal(zenodo_doi_for_tag("v2026.09.03-alpha", fetch = fetch3)$doi, "10.5281/zenodo.22281995")
 })
 
 test_that("zenodo_metadata() and citation_cff() name the three partners and the PIs, deterministically", {

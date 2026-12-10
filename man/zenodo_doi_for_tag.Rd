@@ -33,7 +33,9 @@ A list — \code{doi}, \code{concept_doi}, \code{record_id}, \code{version}, \co
 Zenodo's GitHub integration archives this repository at each release tag and
 records \verb{https://github.com/\{repo\}/tree/\{tag\}} as a related identifier.
 \code{zenodo_doi_for_tag()} searches for that identifier, then falls back to the
-concept's version listing matched on \code{metadata.version}. \code{NULL} when no
-record exists yet (the DOI arrives minutes after the GitHub release).
+concept's record whose \code{metadata.version} is the tag, asked for by name
+because Zenodo pages a listing of all versions at 25 in no stable order.
+\code{NULL} when no record exists yet (the DOI arrives minutes after the GitHub
+release).
 }
 \concept{release}

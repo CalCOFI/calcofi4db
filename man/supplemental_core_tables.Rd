@@ -18,7 +18,7 @@ Character vector of table names, possibly empty.
 \description{
 Reads every ingest's \code{calcofi.tables_owned} and returns the tables flagged
 \code{supplemental: true} — the full-resolution products that ship alongside the
-thinned core (\code{obs_ctd_full}, \code{obs_mets_full}), hosted and tagged to the
+thinned core (\code{obs_ctd_full}, \code{obs_mets_full}, \code{obs_bottle_full}), hosted and tagged to the
 release but hidden from the default table list and the ERD.
 }
 \details{
@@ -30,7 +30,7 @@ previously declared the raw \code{mets_measurement} here, which carried neither 
 }
 \examples{
 \dontrun{
-supplemental_core_tables("workflows")   # "obs_ctd_full" "obs_mets_full"
+supplemental_core_tables("workflows")   # "obs_bottle_full" "obs_ctd_full" "obs_mets_full"
 }
 }
 \concept{shards}
