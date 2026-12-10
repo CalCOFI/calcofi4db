@@ -43,7 +43,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.44.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.44.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,6 +77,11 @@
       <small>Source: <a href="https://github.com/calcofi/calcofi4db/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="4.44.2" id="calcofi4db-4442">calcofi4db 4.44.2<a class="anchor" aria-label="anchor" href="#calcofi4db-4442"></a></h2>
+<ul><li>
+<strong><code><a href="../reference/zenodo_doi_for_tag.html">zenodo_doi_for_tag()</a></code> asks Zenodo for the version by name.</strong> Its fallback listed every version of the concept and looked for the tag among them, but Zenodo returns 25 records a page in no stable order. v2026.12.09 was the concept’s 26th version, so the listing left one out at random and the release’s DOI was reported as not minted when it was. The query is now <code>conceptdoi:"…" AND metadata.version:"&lt;tag&gt;"</code>, which answers with that one record.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="4.44.1" id="calcofi4db-4441">calcofi4db 4.44.1<a class="anchor" aria-label="anchor" href="#calcofi4db-4441"></a></h2>
 <ul><li>

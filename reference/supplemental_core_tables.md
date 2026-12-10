@@ -2,9 +2,9 @@
 
 Reads every ingest's `calcofi.tables_owned` and returns the tables
 flagged `supplemental: true` — the full-resolution products that ship
-alongside the thinned core (`obs_ctd_full`, `obs_mets_full`), hosted and
-tagged to the release but hidden from the default table list and the
-ERD.
+alongside the thinned core (`obs_ctd_full`, `obs_mets_full`,
+`obs_bottle_full`), hosted and tagged to the release but hidden from the
+default table list and the ERD.
 
 ## Usage
 
@@ -41,6 +41,6 @@ usefully.
 
 ``` r
 if (FALSE) { # \dontrun{
-supplemental_core_tables("workflows")   # "obs_ctd_full" "obs_mets_full"
+supplemental_core_tables("workflows")   # "obs_bottle_full" "obs_ctd_full" "obs_mets_full"
 } # }
 ```

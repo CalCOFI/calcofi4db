@@ -3,8 +3,9 @@
 Zenodo's GitHub integration archives this repository at each release tag
 and records `https://github.com/{repo}/tree/{tag}` as a related
 identifier. `zenodo_doi_for_tag()` searches for that identifier, then
-falls back to the concept's version listing matched on
-`metadata.version`. `NULL` when no record exists yet (the DOI arrives
+falls back to the concept's record whose `metadata.version` is the tag,
+asked for by name because Zenodo pages a listing of all versions at 25
+in no stable order. `NULL` when no record exists yet (the DOI arrives
 minutes after the GitHub release).
 
 ## Usage
