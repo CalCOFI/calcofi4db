@@ -9,7 +9,7 @@ check_id_blocks(
   id_blocks,
   tables = c(obs = "obs_id", obs_attribute = "obs_attribute_id", sample_measurement =
     "sample_measurement_id", obs_ctd_full = "obs_id", obs_mets_full = "obs_id",
-    sample_root = "root_id")
+    obs_bottle_full = "obs_id", sample_root = "root_id")
 )
 }
 \arguments{

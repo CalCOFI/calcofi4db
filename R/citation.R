@@ -818,8 +818,10 @@ add_release_citation <- function(catalog, doi = NULL, concept_doi = CC_ZENODO_CO
 #' Zenodo's GitHub integration archives this repository at each release tag and
 #' records `https://github.com/{repo}/tree/{tag}` as a related identifier.
 #' `zenodo_doi_for_tag()` searches for that identifier, then falls back to the
-#' concept's version listing matched on `metadata.version`. `NULL` when no
-#' record exists yet (the DOI arrives minutes after the GitHub release).
+#' concept's record whose `metadata.version` is the tag, asked for by name
+#' because Zenodo pages a listing of all versions at 25 in no stable order.
+#' `NULL` when no record exists yet (the DOI arrives minutes after the GitHub
+#' release).
 #'
 #' @param tag the release tag, e.g. `"v2026.09.03"`
 #' @param repo the GitHub repository
@@ -838,7 +840,9 @@ zenodo_doi_for_tag <- function(tag, repo = "CalCOFI/workflows",
     hit <- zenodo_record_for_tag(r$content, tag, repo)
     if (!is.null(hit)) return(hit)
   }
-  q2 <- sprintf('conceptdoi:"%s"', concept_doi)
+  # name the version: Zenodo pages a listing at 25, in no stable order, so the 26th version of
+  # the concept (v2026.12.09) fell off the page and its DOI was reported as not minted yet
+  q2 <- sprintf('conceptdoi:"%s" AND metadata.version:"%s"', concept_doi, tag)
   r <- fetch(paste0("https://zenodo.org/api/records?q=", utils::URLencode(q2, reserved = TRUE),
                     "&all_versions=true"))
   if (.ok200(r)) return(zenodo_record_for_tag(r$content, tag, repo))
