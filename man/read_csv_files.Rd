@@ -15,7 +15,8 @@ read_csv_files(
   archive_prefix = "archive",
   sync_archive = TRUE,
   verbose = FALSE,
-  field_descriptions = NULL
+  field_descriptions = NULL,
+  guess_max = Inf
 )
 }
 \arguments{
@@ -54,6 +55,9 @@ Only applies when using dir_data (local files).}
 metadata for auto-populating descriptions and units in the generated
 \code{flds_redefine.csv}. See \code{\link[=create_redefinition_files]{create_redefinition_files()}} for details.
 Default: NULL.}
+
+\item{guess_max}{rows read to guess each column's type, passed to \code{\link[=read_csv_metadata]{read_csv_metadata()}};
+\code{Inf} (the default since 4.45.0) guesses from the whole file.}
 }
 \value{
 A list containing:
