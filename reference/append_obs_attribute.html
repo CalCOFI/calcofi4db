@@ -4,12 +4,16 @@ length-frequency, stage-frequency, and categorical breakdowns like seabird
 behavior. select_sql must yield dataset_key, sample_key, taxon_key,
 life_stage, measurement_type (the attribute, e.g. body_length/stage/
 behavior), bin_value (numeric bin / stage no.), bin_label (category
-label), count, measurement_qual by name."><meta property="og:description" content="Generalizes the former obs_freq: holds any within-occurrence attribution —
+label), count, measurement_qual by name. count is an INTEGER of
+individuals: a fractional value is refused (DuckDB would round it on insert);
+a provider's scaled, fractional count goes in bin_value with count NULL."><meta property="og:description" content="Generalizes the former obs_freq: holds any within-occurrence attribution —
 length-frequency, stage-frequency, and categorical breakdowns like seabird
 behavior. select_sql must yield dataset_key, sample_key, taxon_key,
 life_stage, measurement_type (the attribute, e.g. body_length/stage/
 behavior), bin_value (numeric bin / stage no.), bin_label (category
-label), count, measurement_qual by name."><!-- calcofi.io brand contract v2 (https://calcofi.io/brand/v2/; light default,
+label), count, measurement_qual by name. count is an INTEGER of
+individuals: a fractional value is refused (DuckDB would round it on insert);
+a provider's scaled, fractional count goes in bin_value with count NULL."><!-- calcofi.io brand contract v2 (https://calcofi.io/brand/v2/; light default,
      in force 2026-09-04): pkgdown's own light-switch stays as the toggle (its
      key is localStorage.theme); the pre-paint below also writes that key so
      the switch and the cross-site cookie agree, and the observer pushes a
@@ -53,7 +57,7 @@ label), count, measurement_qual by name."><!-- calcofi.io brand contract v2 (htt
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.44.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.46.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -94,7 +98,9 @@ length-frequency, stage-frequency, and categorical breakdowns like seabird
 behavior. <code>select_sql</code> must yield <code>dataset_key</code>, <code>sample_key</code>, <code>taxon_key</code>,
 <code>life_stage</code>, <code>measurement_type</code> (the attribute, e.g. <code>body_length</code>/<code>stage</code>/
 <code>behavior</code>), <code>bin_value</code> (numeric bin / stage no.), <code>bin_label</code> (category
-label), <code>count</code>, <code>measurement_qual</code> by name.</p>
+label), <code>count</code>, <code>measurement_qual</code> by name. <code>count</code> is an <code>INTEGER</code> of
+individuals: a fractional value is refused (DuckDB would round it on insert);
+a provider's scaled, fractional count goes in <code>bin_value</code> with <code>count</code> NULL.</p>
     </div>
 
     <div class="section level2">

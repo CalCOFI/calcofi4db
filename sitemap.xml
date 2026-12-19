@@ -5,6 +5,7 @@
 <url><loc>https://calcofi.io/calcofi4db/authors.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/index.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/news/index.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/CC_DATAPACKAGE_PROFILE.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/CC_DEPTH_MAX_M.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/CC_ID_BLOCK_SIZE.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/CC_PARQUET_WRITER.html</loc></url>
@@ -13,6 +14,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/CC_RELEASE_PREFIX.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/CC_ROOT_ID_BLOCK_SIZE.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/EXCEL_MAX_ROWS.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/METHODS_SECTIONS.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/OBS_VIEW_COLUMNS.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/RELEASE_REQUIRED_OBJECTS.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/add_cruise_date_span.html</loc></url>
@@ -47,6 +49,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/assign_deterministic_uuids_md5.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/assign_grid_key.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/assign_sequential_ids.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/average_duplicate_values.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/bottle_spice_sigma0.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/bounds_datatable.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/build_climatology.html</loc></url>
@@ -79,9 +82,12 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/bundle_build_tables.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/bundle_citation.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/bundle_columns.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/bundle_datapackage.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/bundle_field_type.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/bundle_file_name.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/bundle_format_decision.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/bundle_formats.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/bundle_key_checks.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/bundle_license.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/bundle_manifest_entry.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/bundle_plan.html</loc></url>
@@ -105,6 +111,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/check_dataset_citation.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/check_dataset_consent.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/check_dataset_meta_split.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/check_dataset_methods.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/check_dataset_taxon.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/check_depth_bounds.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/check_depth_constant_series.html</loc></url>
@@ -181,6 +188,8 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/ctd_upload_to_core.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/dataset_distributions.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/dataset_meta_descriptive_keys.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/dataset_methods_path.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/dataset_methods_url.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/dataset_since_versions.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/declarable_measurement_fields.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/declare_measurement_bounds.html</loc></url>
@@ -300,6 +309,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/merge_relationships_json.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/merge_source_datasets.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/merge_taxon_shards.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/methods_skeleton.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/nc_global_atts.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/nc_level_put.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/nc_level_vars.html</loc></url>
@@ -316,6 +326,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/observe_distributions.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/observe_methods.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/observed_coverage.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/pair_duplicate_samples.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/parse_edi_cite.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/parse_qmd_frontmatter.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/parse_registration.html</loc></url>
@@ -360,6 +371,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/read_csv_files.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/read_csv_metadata.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/read_ctd_upload.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/read_dataset_methods.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/read_dataset_sidecar.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/read_dataset_sidecars.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/read_dataset_status.html</loc></url>

@@ -26,5 +26,9 @@ bundle_citation(record, release)
 
 ## Value
 
-A list: `md` (the `CITATION.md` text), `bib` (the `CITATION.bib` text)
-and `has_provider_citation` (logical).
+A list: `md` (the `CITATION.md` text), `bib` (the `CITATION.bib` text),
+`has_provider_citation` (logical), and the plain citation strings
+`dataset_text` (`""` when the provider gave none) and `release_text`,
+which
+[`bundle_datapackage()`](https://calcofi.io/calcofi4db/reference/bundle_datapackage.md)
+carries.

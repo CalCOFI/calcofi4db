@@ -172,10 +172,14 @@ CalCOFI data folder
 functions to transform data, after reading data and before ingesting
 into the database
 
+- [`average_duplicate_values()`](https://calcofi.io/calcofi4db/reference/average_duplicate_values.md)
+  : Average each duplicate with its primary where the two agree
 - [`detect_csv_changes()`](https://calcofi.io/calcofi4db/reference/detect_csv_changes.md)
   : Detect Changes in CSV Files
 - [`display_csv_changes()`](https://calcofi.io/calcofi4db/reference/display_csv_changes.md)
   : Display CSV Changes in a Formatted Table
+- [`pair_duplicate_samples()`](https://calcofi.io/calcofi4db/reference/pair_duplicate_samples.md)
+  : Pair each duplicate sample with the primary it duplicates
 - [`print_csv_change_stats()`](https://calcofi.io/calcofi4db/reference/print_csv_change_stats.md)
   : Print CSV Change Statistics
 - [`transform_data()`](https://calcofi.io/calcofi4db/reference/transform_data.md)
@@ -458,6 +462,11 @@ tables
 
 check for other functions or datasets not captured by above categories
 
+- [`CC_DATAPACKAGE_PROFILE`](https://calcofi.io/calcofi4db/reference/CC_DATAPACKAGE_PROFILE.md)
+  :
+
+  The Data Package profile every bundle's `datapackage.json` conforms to
+
 - [`CC_DEPTH_MAX_M`](https://calcofi.io/calcofi4db/reference/CC_DEPTH_MAX_M.md)
   : Deepest plausible sample depth in the CalCOFI region, metres
 
@@ -483,6 +492,11 @@ check for other functions or datasets not captured by above categories
   [`BUNDLE_XLSX_MAX_ROWS`](https://calcofi.io/calcofi4db/reference/EXCEL_MAX_ROWS.md)
   [`BUNDLE_MAX_ZIP_BYTES`](https://calcofi.io/calcofi4db/reference/EXCEL_MAX_ROWS.md)
   : Limits a bundle is held to
+
+- [`METHODS_SECTIONS`](https://calcofi.io/calcofi4db/reference/METHODS_SECTIONS.md)
+  [`METHODS_TODO`](https://calcofi.io/calcofi4db/reference/METHODS_SECTIONS.md)
+  : The sections of a dataset's METHODS.md, and the line an unwritten
+  one holds
 
 - [`OBS_VIEW_COLUMNS`](https://calcofi.io/calcofi4db/reference/OBS_VIEW_COLUMNS.md)
   :
@@ -721,6 +735,14 @@ check for other functions or datasets not captured by above categories
 - [`bundle_columns()`](https://calcofi.io/calcofi4db/reference/bundle_columns.md)
   : The column dictionary of a dataset's bundle
 
+- [`bundle_datapackage()`](https://calcofi.io/calcofi4db/reference/bundle_datapackage.md)
+  :
+
+  The `datapackage.json` of a dataset's bundle
+
+- [`bundle_field_type()`](https://calcofi.io/calcofi4db/reference/bundle_field_type.md)
+  : The Table Schema field type of a DuckDB column type
+
 - [`bundle_file_name()`](https://calcofi.io/calcofi4db/reference/bundle_file_name.md)
   : The file name of a dataset's bundle
 
@@ -729,6 +751,9 @@ check for other functions or datasets not captured by above categories
 
 - [`bundle_formats()`](https://calcofi.io/calcofi4db/reference/bundle_formats.md)
   : The download formats a dataset bundle can be written in
+
+- [`bundle_key_checks()`](https://calcofi.io/calcofi4db/reference/bundle_key_checks.md)
+  : Check a release's declared keys on a bundle's own tables
 
 - [`bundle_license()`](https://calcofi.io/calcofi4db/reference/bundle_license.md)
   : The licence a dataset's bundle carries, in words
@@ -790,6 +815,9 @@ check for other functions or datasets not captured by above categories
   :
 
   Assert that no notebook still carries a descriptive `dataset_meta` key
+
+- [`check_dataset_methods()`](https://calcofi.io/calcofi4db/reference/check_dataset_methods.md)
+  : Does every dataset have its METHODS.md, with every section
 
 - [`check_depth_bounds()`](https://calcofi.io/calcofi4db/reference/check_depth_bounds.md)
   : Check depth coordinates against an absolute range
@@ -968,6 +996,12 @@ check for other functions or datasets not captured by above categories
 
   The `dataset_meta` keys that live in the descriptive sidecar, not the
   notebook
+
+- [`dataset_methods_path()`](https://calcofi.io/calcofi4db/reference/dataset_methods_path.md)
+  : Where a dataset's METHODS.md is
+
+- [`dataset_methods_url()`](https://calcofi.io/calcofi4db/reference/dataset_methods_url.md)
+  : The public address of a dataset's METHODS.md
 
 - [`dataset_since_versions()`](https://calcofi.io/calcofi4db/reference/dataset_since_versions.md)
   : The first release each dataset appeared in
@@ -1225,6 +1259,10 @@ check for other functions or datasets not captured by above categories
 
   Merge the per-dataset `taxon` shards into one authoritative reference
 
+- [`methods_skeleton()`](https://calcofi.io/calcofi4db/reference/methods_skeleton.md)
+  : A first METHODS.md for a dataset, filled only from what its record
+  already states
+
 - [`nc_global_atts()`](https://calcofi.io/calcofi4db/reference/nc_global_atts.md)
   : Build the CF/ACDD global attributes for a published dataset
 
@@ -1401,6 +1439,9 @@ check for other functions or datasets not captured by above categories
 
 - [`read_ctd_upload()`](https://calcofi.io/calcofi4db/reference/read_ctd_upload.md)
   : Read any supported CTD upload
+
+- [`read_dataset_methods()`](https://calcofi.io/calcofi4db/reference/read_dataset_methods.md)
+  : A dataset's METHODS.md, as a bundle carries it
 
 - [`read_dataset_sidecar()`](https://calcofi.io/calcofi4db/reference/read_dataset_sidecar.md)
   :

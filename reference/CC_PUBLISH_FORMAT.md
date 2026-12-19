@@ -15,3 +15,9 @@ a bump in workflows' RELEASES.md.
 ``` r
 CC_PUBLISH_FORMAT
 ```
+
+## Details
+
+`zip` 2 (calcofi4db 4.46.0): every bundle carries `datapackage.json`, a
+Frictionless Data Package v2 descriptor
+([`bundle_datapackage()`](https://calcofi.io/calcofi4db/reference/bundle_datapackage.md)).

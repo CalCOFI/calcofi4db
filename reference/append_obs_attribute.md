@@ -6,7 +6,10 @@ breakdowns like seabird behavior. `select_sql` must yield `dataset_key`,
 `sample_key`, `taxon_key`, `life_stage`, `measurement_type` (the
 attribute, e.g. `body_length`/`stage`/ `behavior`), `bin_value` (numeric
 bin / stage no.), `bin_label` (category label), `count`,
-`measurement_qual` by name.
+`measurement_qual` by name. `count` is an `INTEGER` of individuals: a
+fractional value is refused (DuckDB would round it on insert); a
+provider's scaled, fractional count goes in `bin_value` with `count`
+NULL.
 
 ## Usage
 

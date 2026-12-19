@@ -47,7 +47,7 @@ the CalCOFI data ingestion workflow. It performs the following steps:"><!-- calc
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.44.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.46.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -101,7 +101,8 @@ the CalCOFI data ingestion workflow. It performs the following steps:</p>
 <span>  archive_prefix <span class="op">=</span> <span class="st">"archive"</span>,</span>
 <span>  sync_archive <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  field_descriptions <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  field_descriptions <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  guess_max <span class="op">=</span> <span class="cn">Inf</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -165,6 +166,11 @@ Only applies when using dir_data (local files).</p></dd>
 metadata for auto-populating descriptions and units in the generated
 <code>flds_redefine.csv</code>. See <code><a href="create_redefinition_files.html">create_redefinition_files()</a></code> for details.
 Default: NULL.</p></dd>
+
+
+<dt id="arg-guess-max">guess_max<a class="anchor" aria-label="anchor" href="#arg-guess-max"></a></dt>
+<dd><p>rows read to guess each column's type, passed to <code><a href="read_csv_metadata.html">read_csv_metadata()</a></code>;
+<code>Inf</code> (the default since 4.45.0) guesses from the whole file.</p></dd>
 
 </dl></div>
     <div class="section level2">

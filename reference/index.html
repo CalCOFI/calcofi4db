@@ -43,7 +43,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.44.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.46.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -534,6 +534,13 @@
 
       <dl><dt>
 
+          <code><a href="average_duplicate_values.html">average_duplicate_values()</a></code>
+
+        </dt>
+        <dd>Average each duplicate with its primary where the two agree</dd>
+
+        <dt>
+
           <code><a href="detect_csv_changes.html">detect_csv_changes()</a></code>
 
         </dt>
@@ -545,6 +552,13 @@
 
         </dt>
         <dd>Display CSV Changes in a Formatted Table</dd>
+
+        <dt>
+
+          <code><a href="pair_duplicate_samples.html">pair_duplicate_samples()</a></code>
+
+        </dt>
+        <dd>Pair each duplicate sample with the primary it duplicates</dd>
 
         <dt>
 
@@ -1300,6 +1314,13 @@
 
       <dl><dt>
 
+          <code><a href="CC_DATAPACKAGE_PROFILE.html">CC_DATAPACKAGE_PROFILE</a></code>
+
+        </dt>
+        <dd>The Data Package profile every bundle's <code>datapackage.json</code> conforms to</dd>
+
+        <dt>
+
           <code><a href="CC_DEPTH_MAX_M.html">CC_DEPTH_MAX_M</a></code>
 
         </dt>
@@ -1346,6 +1367,13 @@
 
         </dt>
         <dd>Limits a bundle is held to</dd>
+
+        <dt>
+
+          <code><a href="METHODS_SECTIONS.html">METHODS_SECTIONS</a></code> <code><a href="METHODS_SECTIONS.html">METHODS_TODO</a></code>
+
+        </dt>
+        <dd>The sections of a dataset's METHODS.md, and the line an unwritten one holds</dd>
 
         <dt>
 
@@ -1720,6 +1748,20 @@
 
         <dt>
 
+          <code><a href="bundle_datapackage.html">bundle_datapackage()</a></code>
+
+        </dt>
+        <dd>The <code>datapackage.json</code> of a dataset's bundle</dd>
+
+        <dt>
+
+          <code><a href="bundle_field_type.html">bundle_field_type()</a></code>
+
+        </dt>
+        <dd>The Table Schema field type of a DuckDB column type</dd>
+
+        <dt>
+
           <code><a href="bundle_file_name.html">bundle_file_name()</a></code>
 
         </dt>
@@ -1738,6 +1780,13 @@
 
         </dt>
         <dd>The download formats a dataset bundle can be written in</dd>
+
+        <dt>
+
+          <code><a href="bundle_key_checks.html">bundle_key_checks()</a></code>
+
+        </dt>
+        <dd>Check a release's declared keys on a bundle's own tables</dd>
 
         <dt>
 
@@ -1857,6 +1906,13 @@
 
         </dt>
         <dd>Assert that no notebook still carries a descriptive <code>dataset_meta</code> key</dd>
+
+        <dt>
+
+          <code><a href="check_dataset_methods.html">check_dataset_methods()</a></code>
+
+        </dt>
+        <dd>Does every dataset have its METHODS.md, with every section</dd>
 
         <dt>
 
@@ -2179,6 +2235,20 @@
 
         </dt>
         <dd>The <code>dataset_meta</code> keys that live in the descriptive sidecar, not the notebook</dd>
+
+        <dt>
+
+          <code><a href="dataset_methods_path.html">dataset_methods_path()</a></code>
+
+        </dt>
+        <dd>Where a dataset's METHODS.md is</dd>
+
+        <dt>
+
+          <code><a href="dataset_methods_url.html">dataset_methods_url()</a></code>
+
+        </dt>
+        <dd>The public address of a dataset's METHODS.md</dd>
 
         <dt>
 
@@ -2602,6 +2672,13 @@
 
         <dt>
 
+          <code><a href="methods_skeleton.html">methods_skeleton()</a></code>
+
+        </dt>
+        <dd>A first METHODS.md for a dataset, filled only from what its record already states</dd>
+
+        <dt>
+
           <code><a href="nc_global_atts.html">nc_global_atts()</a></code>
 
         </dt>
@@ -2935,6 +3012,13 @@
 
         </dt>
         <dd>Read any supported CTD upload</dd>
+
+        <dt>
+
+          <code><a href="read_dataset_methods.html">read_dataset_methods()</a></code>
+
+        </dt>
+        <dd>A dataset's METHODS.md, as a bundle carries it</dd>
 
         <dt>
 

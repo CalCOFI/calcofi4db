@@ -18,7 +18,8 @@ read_csv_files(
   archive_prefix = "archive",
   sync_archive = TRUE,
   verbose = FALSE,
-  field_descriptions = NULL
+  field_descriptions = NULL,
+  guess_max = Inf
 )
 ```
 
@@ -82,6 +83,12 @@ read_csv_files(
   `flds_redefine.csv`. See
   [`create_redefinition_files()`](https://calcofi.io/calcofi4db/reference/create_redefinition_files.md)
   for details. Default: NULL.
+
+- guess_max:
+
+  rows read to guess each column's type, passed to
+  [`read_csv_metadata()`](https://calcofi.io/calcofi4db/reference/read_csv_metadata.md);
+  `Inf` (the default since 4.45.0) guesses from the whole file.
 
 ## Value
 

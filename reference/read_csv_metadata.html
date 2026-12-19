@@ -45,7 +45,7 @@ and writes this metadata to files for further processing."><!-- calcofi.io brand
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.44.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.46.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -87,7 +87,7 @@ and writes this metadata to files for further processing.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">read_csv_metadata</span><span class="op">(</span><span class="va">dir_csv</span>, <span class="va">dir_ingest</span>, create_dirs <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">read_csv_metadata</span><span class="op">(</span><span class="va">dir_csv</span>, <span class="va">dir_ingest</span>, create_dirs <span class="op">=</span> <span class="cn">TRUE</span>, guess_max <span class="op">=</span> <span class="cn">Inf</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -104,6 +104,15 @@ and writes this metadata to files for further processing.</p>
 
 <dt id="arg-create-dirs">create_dirs<a class="anchor" aria-label="anchor" href="#arg-create-dirs"></a></dt>
 <dd><p>Whether to create directories if they don't exist</p></dd>
+
+
+<dt id="arg-guess-max">guess_max<a class="anchor" aria-label="anchor" href="#arg-guess-max"></a></dt>
+<dd><p>rows readr reads to guess each column's type. The default, <code>Inf</code>, guesses
+from the whole file: with readr's own default (1,000 rows) a column blank until late in the
+file is read as logical and every value after the guess is lost. The CalCOFI bottle file
+(895,371 rows) lost pH1, pH2, DIC2, TA2 and the DIC comments, blank until row 797,208, this
+way until calcofi4db 4.45.0. A value that still does not parse as the guessed type stops the
+read, naming the file, column and row, rather than turning into NA.</p></dd>
 
 </dl></div>
     <div class="section level2">

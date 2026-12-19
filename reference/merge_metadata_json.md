@@ -50,7 +50,9 @@ merge_metadata_json(
 
   Optional path to a CSV with columns
   `table, column, name_long, units, description_md` for release-only
-  columns.
+  columns. Its values fill only what the ingests left empty, except on a
+  row whose optional `replace` column is `TRUE`: there its non-empty
+  values replace an ingest's (a description that is wrong, not missing).
 
 - measurement_type_csv:
 

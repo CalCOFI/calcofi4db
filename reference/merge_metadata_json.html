@@ -53,7 +53,7 @@ relationships.json in a frozen release directory."><!-- calcofi.io brand contrac
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.44.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.46.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -142,7 +142,9 @@ metadata.json (e.g. <code>cruise_summary</code>, <code>spatial</code>).</p></dd>
 <dt id="arg-release-columns-csv">release_columns_csv<a class="anchor" aria-label="anchor" href="#arg-release-columns-csv"></a></dt>
 <dd><p>Optional path to a CSV with columns
 <code>table, column, name_long, units, description_md</code> for release-only
-columns.</p></dd>
+columns. Its values fill only what the ingests left empty, except on a row
+whose optional <code>replace</code> column is <code>TRUE</code>: there its non-empty
+values replace an ingest's (a description that is wrong, not missing).</p></dd>
 
 
 <dt id="arg-measurement-type-csv">measurement_type_csv<a class="anchor" aria-label="anchor" href="#arg-measurement-type-csv"></a></dt>
