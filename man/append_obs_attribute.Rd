@@ -22,6 +22,8 @@ length-frequency, stage-frequency, and categorical breakdowns like seabird
 behavior. \code{select_sql} must yield \code{dataset_key}, \code{sample_key}, \code{taxon_key},
 \code{life_stage}, \code{measurement_type} (the attribute, e.g. \code{body_length}/\code{stage}/
 \code{behavior}), \code{bin_value} (numeric bin / stage no.), \code{bin_label} (category
-label), \code{count}, \code{measurement_qual} by name.
+label), \code{count}, \code{measurement_qual} by name. \code{count} is stored as \code{DOUBLE} and
+kept as the provider gives it: a count scaled from a subsample to the whole
+sample may be fractional, so never \verb{CAST(... AS INTEGER)} it in \code{select_sql}.
 }
 \concept{model}
