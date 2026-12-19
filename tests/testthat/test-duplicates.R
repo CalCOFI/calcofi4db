@@ -32,10 +32,10 @@ dup_fixture <- function(con) {
     ) t(sample_key, measurement_type, measurement_value, measurement_qual)")
 }
 
-run_dup <- function(con, prob = 0.9) {
+run_dup <- function(con, prob = 0.9, min_pairs = 1L) {
   pair_duplicate_samples(con, "SELECT * FROM smp", max_dz = 1)
   average_duplicate_values(con, "SELECT * FROM val", qual_ok_sql = DUP_QUAL_OK, prob = prob,
-                           types_exclude = "r_depth")
+                           types_exclude = "r_depth", min_pairs = min_pairs)
 }
 pair_of <- function(con, dup) DBI::dbGetQuery(con, sprintf(
   "SELECT primary_key FROM dup_pair WHERE dup_key = '%s'", dup))$primary_key
@@ -147,4 +147,13 @@ test_that("two values for one sample and type stop the call", {
   pair_duplicate_samples(con, "SELECT * FROM smp")
   expect_error(average_duplicate_values(con, "SELECT * FROM val", qual_ok_sql = DUP_QUAL_OK),
                "more than one value")
+})
+
+test_that("a type with fewer pairs than min_pairs has no limit: the primary alone", {
+  con <- dup_con(); dup_fixture(con)
+  lim <- run_dup(con, min_pairs = 4L)   # temperature has 3 unflagged pairs
+  expect_true(is.na(lim$diff_limit[lim$measurement_type == "temperature"]))
+  expect_identical(status_of(con, "d1"), "too_few_pairs")
+  expect_equal(nrow(DBI::dbGetQuery(con, "SELECT * FROM dup_mean")), 0L)
+  expect_equal(lim$n_too_few_pairs[lim$measurement_type == "temperature"], 3L)
 })

@@ -11,6 +11,7 @@ average_duplicate_values(
   pair_tbl = "dup_pair",
   prob = 0.9,
   types_exclude = character(0),
+  min_pairs = 10L,
   round_digits = 6L,
   prefix = "dup_"
 )
@@ -30,6 +31,8 @@ carries a second copy of it.}
 \item{prob}{the quantile of the pair differences that sets each type's limit.}
 
 \item{types_exclude}{measurement types never averaged.}
+
+\item{min_pairs}{the fewest unflagged pairs with both values a type needs for a limit.}
 
 \item{round_digits}{decimal places the absolute difference is rounded to before the quantile
 and the comparison, so a difference the source records as 0.04 is not split by binary noise.}
@@ -59,6 +62,9 @@ the primary alone.
 \item \code{primary_missing} / \code{duplicate_missing}: only one member has a value of the type; nothing
 is filled or averaged.
 \item \code{excluded_type}: a type in \code{types_exclude} (a coordinate such as a reported depth).
+\item \code{too_few_pairs}: both have an unflagged value, but the type has fewer than \code{min_pairs}
+such pairs, so no percentile can say what "substantially" means: the primary alone. (With
+one pair, the 90th percentile is that pair's own difference, so every pair would pass.)
 }
 
 The \strong{limit} of a type is the \code{prob} quantile (DuckDB \code{quantile_cont}, R's type 7) of the

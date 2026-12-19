@@ -14,7 +14,8 @@
   `|duplicate - primary|` is at or within that type's limit, the `prob` quantile of the
   unflagged pairs' differences. A pair with a member the quality predicate rejects is never
   averaged and never sets the limit; a type only one member has is neither averaged nor
-  filled. Written for the bottle database's RecInd 6 (Rasmus Swalethorp, 2026-12-09/10).
+  filled; a type with fewer than `min_pairs` (default 10) unflagged pairs gets no limit and is
+  not averaged (one pair's percentile is its own difference). Written for the bottle database's RecInd 6 (Rasmus Swalethorp, 2026-12-09/10).
 
 # calcofi4db 4.44.2
 

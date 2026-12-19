@@ -80,6 +80,9 @@ pair_duplicate_samples <- function(con, samples_sql, max_dz = 1, tbl = "dup_pair
 #' - `primary_missing` / `duplicate_missing`: only one member has a value of the type; nothing
 #'   is filled or averaged.
 #' - `excluded_type`: a type in `types_exclude` (a coordinate such as a reported depth).
+#' - `too_few_pairs`: both have an unflagged value, but the type has fewer than `min_pairs`
+#'   such pairs, so no percentile can say what "substantially" means: the primary alone. (With
+#'   one pair, the 90th percentile is that pair's own difference, so every pair would pass.)
 #'
 #' The **limit** of a type is the `prob` quantile (DuckDB `quantile_cont`, R's type 7) of the
 #' rounded absolute differences over every pair of that type where both have an unflagged value,
@@ -95,6 +98,7 @@ pair_duplicate_samples <- function(con, samples_sql, max_dz = 1, tbl = "dup_pair
 #' @param pair_tbl the pairs table written by [pair_duplicate_samples()].
 #' @param prob the quantile of the pair differences that sets each type's limit.
 #' @param types_exclude measurement types never averaged.
+#' @param min_pairs the fewest unflagged pairs with both values a type needs for a limit.
 #' @param round_digits decimal places the absolute difference is rounded to before the quantile
 #'   and the comparison, so a difference the source records as 0.04 is not split by binary noise.
 #' @param prefix prefix of the three output tables, replaced: `{prefix}value_pair` (one row per
@@ -109,11 +113,12 @@ pair_duplicate_samples <- function(con, samples_sql, max_dz = 1, tbl = "dup_pair
 #' @importFrom glue glue
 average_duplicate_values <- function(con, values_sql, qual_ok_sql, pair_tbl = "dup_pair",
                                      prob = 0.9, types_exclude = character(0),
-                                     round_digits = 6L, prefix = "dup_") {
+                                     min_pairs = 10L, round_digits = 6L, prefix = "dup_") {
   stopifnot(is.character(values_sql), length(values_sql) == 1, nzchar(values_sql),
             is.character(qual_ok_sql), length(qual_ok_sql) == 1, nzchar(qual_ok_sql),
             is.numeric(prob), length(prob) == 1, prob > 0, prob <= 1,
             is.character(types_exclude), !anyNA(types_exclude),
+            is.numeric(min_pairs), length(min_pairs) == 1, min_pairs >= 1,
             is.numeric(round_digits), length(round_digits) == 1, round_digits >= 0,
             is.character(prefix), length(prefix) == 1)
   round_digits <- as.integer(round_digits)
@@ -165,13 +170,14 @@ average_duplicate_values <- function(con, values_sql, qual_ok_sql, pair_tbl = "d
       FROM {t_pair}
       WHERE abs_diff IS NOT NULL AND primary_ok AND dup_ok
         AND measurement_type NOT IN ({excl})
-      GROUP BY 1)
+      GROUP BY 1 HAVING count(*) >= {as.integer(min_pairs)})
     SELECT p.*, round(lim.lim, {round_digits}) AS diff_limit,
            CASE
              WHEN p.measurement_type IN ({excl})                     THEN 'excluded_type'
              WHEN NOT COALESCE(p.primary_ok, TRUE) OR NOT COALESCE(p.dup_ok, TRUE) THEN 'flagged'
              WHEN p.primary_value IS NULL                            THEN 'primary_missing'
              WHEN p.dup_value IS NULL                                THEN 'duplicate_missing'
+             WHEN lim.lim IS NULL                                    THEN 'too_few_pairs'
              WHEN p.abs_diff <= round(lim.lim, {round_digits})       THEN 'averaged'
              ELSE 'beyond_limit' END AS status
     FROM {t_pair} p LEFT JOIN lim USING (measurement_type)
@@ -180,7 +186,7 @@ average_duplicate_values <- function(con, values_sql, qual_ok_sql, pair_tbl = "d
   DBI::dbExecute(con, glue::glue("
     CREATE OR REPLACE TABLE {t_limit} AS
     SELECT measurement_type,
-           count(*) FILTER (WHERE abs_diff IS NOT NULL AND status IN ('averaged', 'beyond_limit'))::INTEGER AS n_pairs,
+           count(*) FILTER (WHERE abs_diff IS NOT NULL AND status IN ('averaged', 'beyond_limit', 'too_few_pairs'))::INTEGER AS n_pairs,
            max(diff_limit) AS diff_limit,
            max(abs_diff) FILTER (WHERE status IN ('averaged', 'beyond_limit')) AS max_diff,
            count(*) FILTER (WHERE status = 'averaged')::INTEGER          AS n_averaged,
@@ -188,7 +194,8 @@ average_duplicate_values <- function(con, values_sql, qual_ok_sql, pair_tbl = "d
            count(*) FILTER (WHERE status = 'flagged')::INTEGER           AS n_flagged,
            count(*) FILTER (WHERE status = 'primary_missing')::INTEGER   AS n_primary_missing,
            count(*) FILTER (WHERE status = 'duplicate_missing')::INTEGER AS n_duplicate_missing,
-           count(*) FILTER (WHERE status = 'excluded_type')::INTEGER     AS n_excluded_type
+           count(*) FILTER (WHERE status = 'excluded_type')::INTEGER     AS n_excluded_type,
+           count(*) FILTER (WHERE status = 'too_few_pairs')::INTEGER     AS n_too_few_pairs
     FROM {t_pair} GROUP BY 1 ORDER BY 1"))
 
   # the mean per primary x type: its own value and every duplicate averaged with it
