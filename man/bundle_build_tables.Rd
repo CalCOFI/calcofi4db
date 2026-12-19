@@ -4,7 +4,14 @@
 \alias{bundle_build_tables}
 \title{Build a dataset's bundle tables in a DuckDB connection}
 \usage{
-bundle_build_tables(con, plan, dataset_key, from_sql, prefix = "bundle_")
+bundle_build_tables(
+  con,
+  plan,
+  dataset_key,
+  from_sql,
+  prefix = "bundle_",
+  borrow = list()
+)
 }
 \arguments{
 \item{con}{a DuckDB connection}
@@ -17,11 +24,16 @@ bundle_build_tables(con, plan, dataset_key, from_sql, prefix = "bundle_")
 (\code{read_parquet('…')}, or a parenthesised view such as the catalog's \code{obs})}
 
 \item{prefix}{name prefix of the tables written}
+
+\item{borrow}{named list, bundle table -> \code{list(from, by, columns)}: \code{from} a named
+character of \code{FROM} expressions (each filtered to the dataset when it has \code{dataset_key}),
+\code{by} the key they join on (unique in them), \code{columns} the columns to carry}
 }
 \value{
 A data frame, one row per table written (presentation order): \code{table}, \code{rows},
 \code{n_columns}, \code{dropped} (comma-separated columns left out), \code{added} (comma-separated
-columns added). A companion table with no rows is dropped and not listed.
+columns added, borrowed ones included). A companion table with no rows is dropped and
+not listed.
 }
 \description{
 For each table \code{\link[=bundle_plan]{bundle_plan()}} includes, one table \verb{\{prefix\}\{table\}} in \code{con}: the
@@ -33,13 +45,22 @@ longitude stay), and readable columns added beside keys so a row reads without a
 \item beside \code{sample_key}: \code{site_key}, \code{line}, \code{station} (from \code{sample}; \code{line} and \code{station}
 parsed from a \code{site_key} of the form \verb{090.0 060.0}, empty otherwise);
 \item beside \code{site_key} on \code{sample} itself: \code{line}, \code{station};
-\item beside \code{taxon_key}: \code{scientific_name}, \code{common_name} (from \code{taxon});
+\item beside \code{sample_key}: \code{data_stage} (from \code{sample}, else the sample's root event), only
+where one of the table's rows has a stage, so a preliminary value says so in the file a
+user opens first;
+\item beside \code{taxon_key}: \code{scientific_name}, \code{common_name} (from \code{taxon}), and \code{source_label},
+the provider's own name from \code{dataset_taxon} (\code{ds_common_name}, else
+\code{ds_scientific_name}), only where the bundle carries one: a class the provider counts
+that is not a taxon keeps its name there and never in \code{common_name};
 \item beside \code{measurement_type}: \code{units} (from \code{measurement_type}).
 }
 
 A column is only added to a table that does not already carry one by that name, and never
-to the table it comes from. Rows are stored under \verb{ORDER BY ALL}, so a table's order is a
-function of its content (the zips are hashed). Intermediate tables are dropped.
+to the table it comes from. \code{borrow} joins named columns back from other release tables
+by a unique key (the catalog's \code{obs} view leaves the standard counts on \code{obs_bio}; see
+\code{\link[=bundle_obs_borrow]{bundle_obs_borrow()}}), each only where one of the bundle's rows fills it. Rows are
+stored under \verb{ORDER BY ALL}, so a table's order is a function of its content (the zips
+are hashed). Intermediate tables are dropped.
 }
 \seealso{
 \code{\link[=bundle_plan]{bundle_plan()}}, \code{\link[=write_bundle]{write_bundle()}}

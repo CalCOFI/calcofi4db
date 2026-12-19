@@ -680,3 +680,126 @@ test_that("write_bundle() carries METHODS.md, and stops without it", {
     expect_match(rd, "- **Methods:**", fixed = TRUE, info = f)
   }
 })
+
+# Download-audit follow-ups (Betty Huang's audit of 2026-12-16, findings 18, 37/46 and 40): what
+# a bundle's main file carries beside its keys. Reuses test-bundle.R's synthetic release
+# (bundle_fixture_con(), bundle_cols(), bundle_from(), rec_a, rec_b), adding to it per test.
+
+audit_tables <- c("obs", "sample", "sample_measurement", "taxon", "measurement_type", "cruise", "ship",
+                  "region", "dataset_taxon")
+audit_cols <- function(con) stats::setNames(lapply(audit_tables, function(tb)
+  DBI::dbGetQuery(con, sprintf("DESCRIBE src_%s", tb))$column_name), audit_tables)
+audit_from <- function() stats::setNames(paste0("src_", audit_tables), audit_tables)
+
+audit_con <- function() {
+  con <- bundle_fixture_con()
+  ex <- function(sql) DBI::dbExecute(con, sql)
+  # a staged cast: its bottle carries no stage of its own (finding 18)
+  ex("ALTER TABLE src_sample ADD COLUMN data_stage VARCHAR")
+  ex("UPDATE src_sample SET data_stage = 'preliminary_with_bottle' WHERE sample_key = 'ds_a:cast:2'")
+  ex("UPDATE src_sample SET data_stage = 'final' WHERE sample_key = 'ds_a:cast:1'")
+  # a class the provider counts that is not a taxon: a dataset-local key with no taxon row (37/46)
+  ex("INSERT INTO src_obs VALUES (6, 'ds_a', 'ds_a:bottle:1', 'ds_a:eggs', 'count', 7.0,
+      TIMESTAMP '2020-01-01 00:00:00', 1006::UBIGINT)")
+  ex("CREATE TABLE src_dataset_taxon AS SELECT * FROM (VALUES
+      ('ds_a:1', 'ds_a', 't1',        NULL,          'anchovy'),
+      ('ds_a:2', 'ds_a', 't1',        'Engraulis',   NULL),
+      ('ds_a:3', 'ds_a', 'ds_a:eggs', NULL,          'eggs'),
+      ('ds_c:1', 'ds_c', 't1',        NULL,          'not this dataset''s name'))
+    t(ds_taxon_key, dataset_key, taxon_key, ds_scientific_name, ds_common_name)")
+  con
+}
+rec_a_dt <- rec_a; rec_a_dt$tables <- c(rec_a$tables, list("dataset_taxon"))
+
+test_that("data_stage reaches the main file beside sample_key, from the sample or its root event", {
+  con <- audit_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  b <- bundle_build_tables(con, bundle_plan(rec_a_dt, audit_cols(con)), "ds_a", audit_from())
+  obs <- DBI::dbGetQuery(con, "SELECT obs_id, data_stage FROM bundle_obs ORDER BY obs_id")
+  # obs 1, 2, 6 sit on bottle:1 under cast:1 (final); obs 3 on bottle:2 under cast:2 (preliminary)
+  expect_equal(obs$data_stage, c("final", "final", "preliminary_with_bottle", "final"))
+  expect_match(b$added[b$table == "obs"], "data_stage")
+  expect_equal(DBI::dbGetQuery(con, "SELECT data_stage FROM bundle_sample_measurement")$data_stage, "final")
+  # a derived dataset whose rows sit on another dataset's staged casts says so too
+  bundle_build_tables(con, bundle_plan(rec_b, audit_cols(con)), "ds_b", audit_from())
+  expect_equal(DBI::dbGetQuery(con, "SELECT data_stage FROM bundle_obs")$data_stage, "preliminary_with_bottle")
+})
+
+test_that("data_stage is not added where no row of the table has a stage", {
+  con <- audit_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  rec_c <- list(dataset_key = "ds_c", tables = list("sample", "obs"))
+  b <- bundle_build_tables(con, bundle_plan(rec_c, audit_cols(con)), "ds_c", audit_from())
+  expect_false("data_stage" %in% DBI::dbGetQuery(con, "DESCRIBE bundle_obs")$column_name)
+  expect_false(grepl("data_stage", b$added[b$table == "obs"]))
+  # and the fixture without the column at all builds as before
+  con2 <- bundle_fixture_con(); on.exit(DBI::dbDisconnect(con2, shutdown = TRUE), add = TRUE)
+  bundle_build_tables(con2, bundle_plan(rec_a, bundle_cols(con2)), "ds_a", bundle_from())
+  expect_false("data_stage" %in% DBI::dbGetQuery(con2, "DESCRIBE bundle_obs")$column_name)
+})
+
+test_that("source_label carries the provider's own name, never into common_name, without fanning out", {
+  con <- audit_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  b <- bundle_build_tables(con, bundle_plan(rec_a_dt, audit_cols(con)), "ds_a", audit_from())
+  obs <- DBI::dbGetQuery(con, "SELECT obs_id, taxon_key, scientific_name, common_name, source_label
+                               FROM bundle_obs ORDER BY obs_id")
+  expect_equal(nrow(obs), 4)                                   # two dataset_taxon rows for t1: no fan-out
+  eggs <- obs[obs$obs_id == 6, ]
+  expect_equal(eggs$source_label, "eggs")                      # the class's only name
+  expect_true(is.na(eggs$scientific_name)); expect_true(is.na(eggs$common_name))   # never a common name
+  # t1: both of this dataset's names, sorted, the other dataset's never
+  expect_equal(obs$source_label[obs$obs_id == 1], "Engraulis; anchovy")
+  expect_equal(obs$common_name[obs$obs_id == 1], "northern anchovy")   # the taxon's own, unchanged
+  expect_true(is.na(obs$source_label[obs$obs_id == 2]))        # no taxon on the row
+  expect_match(b$added[b$table == "obs"], "source_label")
+  expect_false("source_label" %in% DBI::dbGetQuery(con, "DESCRIBE bundle_dataset_taxon")$column_name)
+})
+
+test_that("source_label is not added for a dataset with no dataset_taxon names", {
+  con <- audit_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  bundle_build_tables(con, bundle_plan(rec_a, audit_cols(con)), "ds_a", audit_from())   # rec_a names no dataset_taxon
+  expect_false("source_label" %in% DBI::dbGetQuery(con, "DESCRIBE bundle_obs")$column_name)
+})
+
+test_that("borrow joins the store's columns back by obs_id, only those the dataset fills", {
+  con <- audit_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  DBI::dbExecute(con, "CREATE TABLE src_obs_bio AS SELECT * FROM (VALUES
+      (1, 'ds_a', 12.5, NULL::DOUBLE, NULL::VARCHAR), (3, 'ds_a', NULL, NULL, NULL),
+      (5, 'ds_c', 3.0, 30.0, 'CB')) t(obs_id, dataset_key, density_per_10m2, density_per_1000m3, tow_type)")
+  DBI::dbExecute(con, "CREATE TABLE src_obs_env AS SELECT * FROM (VALUES (2, 'ds_a'), (4, 'ds_b'))
+      t(obs_id, dataset_key)")
+  bw <- bundle_obs_borrow(c(obs_bio = "src_obs_bio", obs_env = "src_obs_env"))
+  expect_equal(bw$obs$by, "obs_id"); expect_equal(bw$obs$columns, BUNDLE_OBS_BORROW)
+  b <- bundle_build_tables(con, bundle_plan(rec_a_dt, audit_cols(con)), "ds_a", audit_from(), borrow = bw)
+  obs <- DBI::dbGetQuery(con, "SELECT * FROM bundle_obs ORDER BY obs_id")
+  expect_equal(obs$density_per_10m2, c(12.5, NA, NA, NA))
+  expect_false(any(c("density_per_1000m3", "tow_type") %in% names(obs)))   # nobody in ds_a fills them
+  expect_match(b$added[b$table == "obs"], "density_per_10m2")
+  expect_equal(nrow(obs), 4)
+  # ds_c fills all three
+  rec_c <- list(dataset_key = "ds_c", tables = list("sample", "obs"))
+  bundle_build_tables(con, bundle_plan(rec_c, audit_cols(con)), "ds_c", audit_from(), borrow = bw)
+  oc <- DBI::dbGetQuery(con, "SELECT * FROM bundle_obs")
+  expect_equal(c(oc$density_per_10m2, oc$density_per_1000m3), c(3, 30)); expect_equal(oc$tow_type, "CB")
+  # a key that repeats in the source would fan the rows out: refused
+  DBI::dbExecute(con, "INSERT INTO src_obs_bio VALUES (1, 'ds_a', 9.9, NULL, NULL)")
+  expect_error(bundle_build_tables(con, bundle_plan(rec_a_dt, audit_cols(con)), "ds_a", audit_from(), borrow = bw),
+               "not unique")
+})
+
+test_that("bundle_borrow_meta() describes a borrowed column under the bundle table, never overriding", {
+  m <- list(obs_bio.density_per_10m2 = list(units = "count/10m2", description_md = "Areal."),
+            obs.tow_type = list(description_md = "already described"),
+            obs_bio.tow_type = list(description_md = "store text"))
+  bw <- bundle_obs_borrow(c(obs_bio = "x", obs_env = "y"), columns = c("density_per_10m2", "tow_type", "nope"))
+  out <- bundle_borrow_meta(m, bw)
+  expect_equal(out$obs.density_per_10m2$units, "count/10m2")
+  expect_equal(out$obs.tow_type$description_md, "already described")
+  expect_null(out$obs.nope)
+})
+
+test_that("bundle_columns() describes data_stage and source_label", {
+  con <- audit_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  bundle_build_tables(con, bundle_plan(rec_a_dt, audit_cols(con)), "ds_a", audit_from())
+  cd <- bundle_columns(con, "obs")
+  expect_match(cd$description[cd$column == "data_stage"], "preliminary")
+  expect_match(cd$description[cd$column == "source_label"], "not a taxon")
+})

@@ -91,7 +91,56 @@ BUNDLE_MAX_ZIP_BYTES <- 2 * 1024^3
   station         = list(units = "", description = "CalCOFI station number along the line, read from `site_key` (its second number). Empty where `site_key` is not a line and station."),
   scientific_name = list(units = "", description = "The taxon's accepted scientific name, copied from `taxon.scientific_name` so a row reads without a join."),
   common_name     = list(units = "", description = "The taxon's common name where one is recorded, copied from `taxon.common_name`."),
-  units           = list(units = "", description = "The units of this row's value, copied from `measurement_type.units`."))
+  units           = list(units = "", description = "The units of this row's value, copied from `measurement_type.units`."),
+  data_stage      = list(units = "", description = "How far the provider has processed this row's sampling event (`sample.data_stage`, else its root event's): `final`, or a preliminary stage (`preliminary_with_bottle`, `preliminary_without_bottle`) whose values may still change. Copied from `sample` so a row says it without a join; present only where the dataset has staged events."),
+  source_label    = list(units = "", description = "The provider's own name for this row's taxon or class, from `dataset_taxon` (its common name, else its scientific name; several joined by `; `). Where the provider counts a class that is not a taxon (a size or trophic class, eggs, nauplii), this is the row's only name: a class in the source is not a taxon, so `scientific_name` and `common_name` stay empty."))
+
+#' @rdname bundle_obs_borrow
+#' @export
+BUNDLE_OBS_BORROW <- c("density_per_10m2", "density_per_1000m3", "std_haul_factor", "prop_sorted",
+                       "volume_sampled_m3", "tow_type")
+
+#' Borrow the store's own columns back onto a bundle's `obs`
+#'
+#' The catalog's `obs` view projects the columns every observation shares; the standardized
+#' values and the effort they come from live on `obs_bio` alone. `BUNDLE_OBS_BORROW` names
+#' them: `density_per_10m2`, `density_per_1000m3` (the standard counts), `std_haul_factor`,
+#' `prop_sorted`, `volume_sampled_m3`, `tow_type`. `bundle_obs_borrow()` is the `borrow`
+#' argument of [bundle_build_tables()] that joins them back from the store tables (`obs_bio`,
+#' `obs_env`) by `obs_id`, each only where one of the dataset's rows fills it.
+#'
+#' @param from named character, store table -> a `FROM` expression (`read_parquet('…')`)
+#' @param columns the columns to borrow
+#' @return A list for `borrow`: `obs = list(from, by, columns)`.
+#' @export
+#' @concept bundle
+bundle_obs_borrow <- function(from, columns = BUNDLE_OBS_BORROW) {
+  stopifnot(is.character(from), length(from) > 0, length(names(from)) == length(from))
+  list(obs = list(from = from, by = "obs_id", columns = columns))
+}
+
+#' Describe borrowed columns with their store table's metadata
+#'
+#' `metadata.json` describes a borrowed column under its store table (`obs_bio.density_per_10m2`);
+#' the bundle's column dictionary looks it up under the bundle table (`obs.density_per_10m2`).
+#' This copies the first store's description across wherever the bundle table has none.
+#'
+#' @param meta_columns `metadata.json`'s `columns` block
+#' @param borrow the list given to [bundle_build_tables()]
+#' @return `meta_columns`, with the borrowed columns described under the bundle table.
+#' @export
+#' @concept bundle
+bundle_borrow_meta <- function(meta_columns, borrow) {
+  for (tb in names(borrow)) for (cn in borrow[[tb]]$columns) {
+    k <- paste0(tb, ".", cn)
+    if (!is.null(meta_columns[[k]])) next
+    for (src in names(borrow[[tb]]$from)) {
+      m <- meta_columns[[paste0(src, ".", cn)]]
+      if (!is.null(m)) { meta_columns[[k]] <- m; break }
+    }
+  }
+  meta_columns
+}
 
 #' The download formats a dataset bundle can be written in
 #'
@@ -230,12 +279,21 @@ bundle_plan <- function(record, table_columns, supplemental = character(), suppl
 #' * beside `sample_key`: `site_key`, `line`, `station` (from `sample`; `line` and `station`
 #'   parsed from a `site_key` of the form `090.0 060.0`, empty otherwise);
 #' * beside `site_key` on `sample` itself: `line`, `station`;
-#' * beside `taxon_key`: `scientific_name`, `common_name` (from `taxon`);
+#' * beside `sample_key`: `data_stage` (from `sample`, else the sample's root event), only
+#'   where one of the table's rows has a stage, so a preliminary value says so in the file a
+#'   user opens first;
+#' * beside `taxon_key`: `scientific_name`, `common_name` (from `taxon`), and `source_label`,
+#'   the provider's own name from `dataset_taxon` (`ds_common_name`, else
+#'   `ds_scientific_name`), only where the bundle carries one: a class the provider counts
+#'   that is not a taxon keeps its name there and never in `common_name`;
 #' * beside `measurement_type`: `units` (from `measurement_type`).
 #'
 #' A column is only added to a table that does not already carry one by that name, and never
-#' to the table it comes from. Rows are stored under `ORDER BY ALL`, so a table's order is a
-#' function of its content (the zips are hashed). Intermediate tables are dropped.
+#' to the table it comes from. `borrow` joins named columns back from other release tables
+#' by a unique key (the catalog's `obs` view leaves the standard counts on `obs_bio`; see
+#' [bundle_obs_borrow()]), each only where one of the bundle's rows fills it. Rows are
+#' stored under `ORDER BY ALL`, so a table's order is a function of its content (the zips
+#' are hashed). Intermediate tables are dropped.
 #'
 #' @param con a DuckDB connection
 #' @param plan the data frame from [bundle_plan()]
@@ -243,22 +301,26 @@ bundle_plan <- function(record, table_columns, supplemental = character(), suppl
 #' @param from_sql named character, table -> a `FROM` expression for the release table
 #'   (`read_parquet('…')`, or a parenthesised view such as the catalog's `obs`)
 #' @param prefix name prefix of the tables written
+#' @param borrow named list, bundle table -> `list(from, by, columns)`: `from` a named
+#'   character of `FROM` expressions (each filtered to the dataset when it has `dataset_key`),
+#'   `by` the key they join on (unique in them), `columns` the columns to carry
 #' @return A data frame, one row per table written (presentation order): `table`, `rows`,
 #'   `n_columns`, `dropped` (comma-separated columns left out), `added` (comma-separated
-#'   columns added). A companion table with no rows is dropped and not listed.
+#'   columns added, borrowed ones included). A companion table with no rows is dropped and
+#'   not listed.
 #' @export
 #' @concept bundle
 #' @importFrom DBI dbExecute dbGetQuery
 #' @seealso [bundle_plan()], [write_bundle()]
-bundle_build_tables <- function(con, plan, dataset_key, from_sql, prefix = "bundle_") {
-  stopifnot(is.data.frame(plan), nzchar(dataset_key))
+bundle_build_tables <- function(con, plan, dataset_key, from_sql, prefix = "bundle_", borrow = list()) {
+  stopifnot(is.data.frame(plan), nzchar(dataset_key), is.list(borrow))
   order <- .bundle_build_order(plan)
   miss <- setdiff(order, names(from_sql))
   if (length(miss)) stop("no FROM expression for: ", paste(miss, collapse = ", "), call. = FALSE)
   base <- function(tb) paste0("_bundle_base_", tb)
   cols_of <- function(tb) DBI::dbGetQuery(con, sprintf("DESCRIBE %s", .q(base(tb))))$column_name
   key <- .lit(dataset_key)
-  built <- character(); dropped <- list()
+  built <- character(); dropped <- list(); borrowed <- list()
 
   for (tb in order) {
     r <- plan[plan$table == tb, , drop = FALSE]
@@ -301,6 +363,7 @@ bundle_build_tables <- function(con, plan, dataset_key, from_sql, prefix = "bund
         if (n == 0) break
       }
     }
+    if (!is.null(borrow[[tb]])) borrowed[[tb]] <- .bundle_borrow(con, base(tb), borrow[[tb]], key)
     built <- c(built, tb)
   }
 
@@ -318,10 +381,33 @@ bundle_build_tables <- function(con, plan, dataset_key, from_sql, prefix = "bund
   line_sql <- function(x, part) sprintf(
     "CASE WHEN regexp_full_match(%1$s, '\\s*-?[0-9]+(\\.[0-9]+)?\\s+-?[0-9]+(\\.[0-9]+)?\\s*')
        THEN TRY_CAST(regexp_split_to_array(trim(%1$s), '\\s+')[%2$d] AS DOUBLE) END", x, part)
+  # does any row of `tb` reach a non-NULL value of the lookup `sub` (key column `k`, value `v`)?
+  fills <- function(tb, sub, k, v) as.numeric(DBI::dbGetQuery(con, sprintf(
+    "SELECT COUNT(l.%3$s) n FROM %1$s t JOIN (%2$s) l ON t.%4$s = l.%4$s", .q(base(tb)), sub, .q(v), .q(k)))$n) > 0
+  # a sample's stage, else its root event's
+  stage_ok  <- has("sample", "data_stage")
+  stage_sub <- if (stage_ok) {
+    if (has("sample", "root_sample_key")) sprintf(
+      "SELECT s.sample_key, COALESCE(s.data_stage, r.data_stage) AS data_stage FROM %1$s s
+         LEFT JOIN %1$s r ON s.root_sample_key = r.sample_key", .q(base("sample"))) else
+      sprintf("SELECT sample_key, data_stage FROM %s", .q(base("sample")))
+  }
+  # the provider's own name per taxon_key, from this dataset's dataset_taxon rows
+  label_ok  <- has("dataset_taxon", "taxon_key") &&
+    any(c("ds_common_name", "ds_scientific_name") %in% cols_of("dataset_taxon"))
+  label_sub <- if (label_ok) {
+    dt <- cols_of("dataset_taxon")
+    nm <- intersect(c("ds_common_name", "ds_scientific_name"), dt)
+    lbl <- sprintf("COALESCE(%s)", paste(sprintf("NULLIF(trim(%s), '')", .q(nm)), collapse = ", "))
+    sprintf("SELECT taxon_key, array_to_string(list_sort(list_distinct(list(lbl))), '; ') AS source_label
+       FROM (SELECT taxon_key, %s AS lbl FROM %s WHERE taxon_key IS NOT NULL%s)
+       WHERE lbl IS NOT NULL GROUP BY taxon_key", lbl, .q(base("dataset_taxon")),
+      if ("dataset_key" %in% dt) sprintf(" AND dataset_key = %s", key) else "")
+  }
   out <- list()
   for (tb in plan$table[plan$table %in% built]) {
     cols <- cols_of(tb)
-    sel <- character(); joins <- character(); added <- character()
+    sel <- character(); joins <- character(); added <- borrowed[[tb]] %||% character()
     for (cn in cols) {
       sel <- c(sel, paste0("t.", .q(cn)))
       if (cn == "sample_key" && tb != "sample" && site_ok && !"site_key" %in% cols) {
@@ -331,6 +417,12 @@ bundle_build_tables <- function(con, plan, dataset_key, from_sql, prefix = "bund
         sel <- c(sel, "s_.site_key AS site_key", paste(line_sql("s_.site_key", 1), "AS line"),
                  paste(line_sql("s_.site_key", 2), "AS station"))
         added <- c(added, "site_key", "line", "station")
+      }
+      if (cn == "sample_key" && tb != "sample" && stage_ok && !"data_stage" %in% cols &&
+          fills(tb, stage_sub, "sample_key", "data_stage")) {
+        joins <- c(joins, sprintf("LEFT JOIN (%s) d_ ON t.sample_key = d_.sample_key", stage_sub))
+        sel <- c(sel, "d_.data_stage AS data_stage")
+        added <- c(added, "data_stage")
       }
       if (cn == "site_key" && !any(c("line", "station") %in% cols)) {
         sel <- c(sel, paste(line_sql("t.site_key", 1), "AS line"), paste(line_sql("t.site_key", 2), "AS station"))
@@ -343,6 +435,12 @@ bundle_build_tables <- function(con, plan, dataset_key, from_sql, prefix = "bund
           .q(base("taxon"))))
         sel <- c(sel, "x_.scientific_name AS scientific_name", "x_.common_name AS common_name")
         added <- c(added, "scientific_name", "common_name")
+      }
+      if (cn == "taxon_key" && !tb %in% c("taxon", "dataset_taxon") && label_ok &&
+          !"source_label" %in% cols && fills(tb, label_sub, "taxon_key", "source_label")) {
+        joins <- c(joins, sprintf("LEFT JOIN (%s) l_ ON t.taxon_key = l_.taxon_key", label_sub))
+        sel <- c(sel, "l_.source_label AS source_label")
+        added <- c(added, "source_label")
       }
       if (cn == "measurement_type" && tb != "measurement_type" && has("measurement_type", "units") &&
           !"units" %in% cols) {
@@ -365,6 +463,41 @@ bundle_build_tables <- function(con, plan, dataset_key, from_sql, prefix = "bund
   res <- do.call(rbind, unname(out))
   rownames(res) <- NULL
   res
+}
+
+# join `spec$columns` from `spec$from` onto the base table by `spec$by`, keeping only the columns
+# one of the base table's rows fills; returns the columns added
+.bundle_borrow <- function(con, base_tb, spec, key) {
+  stopifnot(is.character(spec$from), nzchar(.s(spec$by)), length(spec$columns) > 0)
+  by <- spec$by
+  base_cols <- DBI::dbGetQuery(con, sprintf("DESCRIBE %s", .q(base_tb)))$column_name
+  if (!by %in% base_cols) return(character())
+  parts <- character(); have <- character()
+  for (f in spec$from) {
+    fc <- DBI::dbGetQuery(con, sprintf("DESCRIBE SELECT * FROM %s", f))$column_name
+    cs <- setdiff(intersect(spec$columns, fc), base_cols)
+    if (!by %in% fc || !length(cs)) next
+    filt <- if ("dataset_key" %in% fc) sprintf("dataset_key = %s AND ", key) else ""
+    parts <- c(parts, sprintf("SELECT %s, %s FROM %s WHERE %s%s IN (SELECT %s FROM %s)",
+                              .q(by), paste(.q(cs), collapse = ", "), f, filt, .q(by), .q(by), .q(base_tb)))
+    have <- union(have, cs)
+  }
+  if (!length(parts)) return(character())
+  src <- "_bundle_borrow_src"
+  DBI::dbExecute(con, sprintf("CREATE OR REPLACE TEMP TABLE %s AS %s", src,
+                              paste(parts, collapse = " UNION ALL BY NAME ")))
+  on.exit(DBI::dbExecute(con, sprintf("DROP TABLE IF EXISTS %s", src)), add = TRUE)
+  dup <- DBI::dbGetQuery(con, sprintf("SELECT COUNT(*) - COUNT(DISTINCT %1$s) d FROM %2$s", .q(by), src))$d
+  if (dup > 0) stop(sprintf("borrow: `%s` is not unique in the source (%d repeats); a join would fan out",
+                            by, as.integer(dup)), call. = FALSE)
+  n <- DBI::dbGetQuery(con, sprintf("SELECT %s FROM %s",
+                                    paste(sprintf("COUNT(%1$s) AS %1$s", .q(have)), collapse = ", "), src))
+  keep <- have[as.numeric(unlist(n[1, have])) > 0]
+  if (!length(keep)) return(character())
+  DBI::dbExecute(con, sprintf(
+    "CREATE OR REPLACE TABLE %1$s AS SELECT t.*, %2$s FROM %1$s t LEFT JOIN %3$s b ON t.%4$s = b.%4$s",
+    .q(base_tb), paste(paste0("b.", .q(keep)), collapse = ", "), src, .q(by)))
+  keep
 }
 
 #' Row signatures of a dataset's bundle tables, for its fingerprint
