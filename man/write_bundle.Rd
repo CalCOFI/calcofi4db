@@ -16,7 +16,9 @@ write_bundle(
   xlsx_max_rows = BUNDLE_XLSX_MAX_ROWS,
   max_bytes = BUNDLE_MAX_ZIP_BYTES,
   prefix = "bundle_",
-  licenses_dir = system.file("licenses", package = "calcofi4db")
+  licenses_dir = system.file("licenses", package = "calcofi4db"),
+  relationships = NULL,
+  methods = NULL
 )
 }
 \arguments{
@@ -41,15 +43,24 @@ write_bundle(
 \item{prefix}{the prefix \code{\link[=bundle_build_tables]{bundle_build_tables()}} used}
 
 \item{licenses_dir}{passed to \code{\link[=bundle_license]{bundle_license()}}}
+
+\item{relationships}{the release's \code{relationships.json} as a list (\code{primary_keys},
+\code{foreign_keys}), or NULL: the keys \code{\link[=bundle_key_checks]{bundle_key_checks()}} verifies on the bundle's rows
+become the descriptor's \code{primaryKey} / \code{foreignKeys}}
+
+\item{methods}{the dataset's \code{METHODS.md} text (\code{\link[=read_dataset_methods]{read_dataset_methods()}}); required, a
+bundle without it stops}
 }
 \value{
 A data frame, one row per \code{\link[=bundle_formats]{bundle_formats()}}: \code{format}, \code{written}, \code{file},
-\code{path}, \code{bytes}, \code{sha256}, \code{excel_openable}, \code{reason}, \code{note}.
+\code{path}, \code{bytes}, \code{sha256}, \code{excel_openable}, \code{reason}, \code{note}; attribute \code{key_checks}
+is the \code{\link[=bundle_key_checks]{bundle_key_checks()}} table (which keys were written, which dropped and why).
 }
 \description{
 For each format \code{\link[=bundle_format_decision]{bundle_format_decision()}} offers, a folder named like the zip
-(\code{\link[=bundle_file_name]{bundle_file_name()}} without \code{.zip}) holding the tables and \code{README.md},
-\code{CITATION.md}, \code{CITATION.bib}, \code{LICENSE.txt} and \code{columns.csv}, zipped with
+(\code{\link[=bundle_file_name]{bundle_file_name()}} without \code{.zip}) holding the tables and \code{README.md}, \code{METHODS.md},
+\code{CITATION.md}, \code{CITATION.bib}, \code{LICENSE.txt}, \code{datapackage.json} (a Frictionless Data
+Package v2 descriptor, \code{\link[=bundle_datapackage]{bundle_datapackage()}}) and \code{columns.csv}, zipped with
 \code{\link[=bundle_zip]{bundle_zip()}} (fixed order and timestamps, so unchanged content gives the same sha256)
 and then removed. CSV and Parquet come straight from the tables in \code{con}
 (\verb{COPY … TO}); the Parquet uses the release's pinned writer settings on one thread; the

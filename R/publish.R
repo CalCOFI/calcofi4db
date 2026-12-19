@@ -335,9 +335,12 @@ publish_fingerprint <- function(data = character(), metadata = list(), code = ch
 #' reaches users only when its entry here is bumped — which gives every object of that
 #' publisher a new `content_hash`, a new path and a new upload. Record a bump in
 #' workflows' RELEASES.md.
+#'
+#' `zip` 2 (calcofi4db 4.46.0): every bundle carries `datapackage.json`, a Frictionless
+#' Data Package v2 descriptor ([bundle_datapackage()]).
 #' @export
 #' @concept publish
-CC_PUBLISH_FORMAT <- list(zip = "1", netcdf = "1", edi = "1", dwca = "1")
+CC_PUBLISH_FORMAT <- list(zip = "2", netcdf = "1", edi = "1", dwca = "1")
 
 #' Content-addressed path of a published object
 #'

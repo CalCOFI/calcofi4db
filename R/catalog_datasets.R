@@ -742,6 +742,9 @@ dataset_distributions <- function(key, ds, objects, erddap = NULL, netcdf = NULL
       r <- .dist_row("bundle", b[["url"]], format = f, id = sub("\\.zip$", "", .s(b[["file"]])),
                      title = if (f %in% names(titles)) titles[[f]] else sprintf("%s (zip)", f),
                      media_type = .chr_or_null(b[["media_type"]]) %||% "application/zip",
+                     # a zip written by calcofi4db >= 4.46.0 is a Frictionless Data Package; an
+                     # older manifest entry says nothing, and nothing is claimed for it
+                     conforms_to = .chr_or_null(b[["conforms_to"]]),
                      bytes = .num_or_null(b[["bytes"]]), sha256 = .chr_or_null(b[["sha256"]]),
                      release = .chr_or_null(be[["version"]]),
                      excel_openable = isTRUE(b[["excel_openable"]]),
@@ -1202,7 +1205,11 @@ build_dataset_catalog <- function(meta, coverage, catalog, registries, version =
         calcofi_org = .chr_or_null(ds[["link_calcofi_org"]]),
         data_source = .chr_or_null(ds[["link_data_source"]]),
         workflow    = wf,
-        page        = paste0(CC_DATASET_PAGE_BASE, key, "/")),
+        page        = paste0(CC_DATASET_PAGE_BASE, key, "/"),
+        # the dataset's METHODS.md (calcofi4db >= 4.46.0), when the metadata tree holds one
+        methods     = if (nzchar(.s(registries$metadata_dir)) &&
+                          file.exists(dataset_methods_path(key, registries$metadata_dir)))
+          dataset_methods_url(key) else NULL),
       coverage    = .coverage_block(key, ds, coverage, .s(ds[["category"]]), realm_hint = .chr_or_null(cat_block$realm),
                                     meta = meta, registries = registries),
       tables      = .arr(unlist(ds[["tables"]])),

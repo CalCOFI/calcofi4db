@@ -13,8 +13,9 @@ bundle_citation(record, release)
 (from the release's \code{catalog.json})}
 }
 \value{
-A list: \code{md} (the \code{CITATION.md} text), \code{bib} (the \code{CITATION.bib} text) and
-\code{has_provider_citation} (logical).
+A list: \code{md} (the \code{CITATION.md} text), \code{bib} (the \code{CITATION.bib} text),
+\code{has_provider_citation} (logical), and the plain citation strings \code{dataset_text} (\code{""}
+when the provider gave none) and \code{release_text}, which \code{\link[=bundle_datapackage]{bundle_datapackage()}} carries.
 }
 \description{
 Cite both: the dataset (its provider's \code{citation_main}, with its DOI and any

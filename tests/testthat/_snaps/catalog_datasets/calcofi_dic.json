@@ -71,7 +71,8 @@
       "calcofi_org": "https://calcofi.org/data/oceanographic-data/dic/",
       "data_source": "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.nodc:0301029",
       "workflow": "https://calcofi.io/workflows/ingest_calcofi_dic.html",
-      "page": "https://calcofi.io/datasets/calcofi_dic/"
+      "page": "https://calcofi.io/datasets/calcofi_dic/",
+      "methods": null
     },
     "coverage": {
       "realm": "env",

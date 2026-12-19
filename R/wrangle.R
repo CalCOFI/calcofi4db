@@ -2681,7 +2681,9 @@ ingest_yaml_to_dataset_df <- function(ingest_yaml) {
 #'   metadata.json (e.g. \code{cruise_summary}, \code{spatial}).
 #' @param release_columns_csv Optional path to a CSV with columns
 #'   \code{table, column, name_long, units, description_md} for release-only
-#'   columns.
+#'   columns. Its values fill only what the ingests left empty, except on a row
+#'   whose optional \code{replace} column is \code{TRUE}: there its non-empty
+#'   values replace an ingest's (a description that is wrong, not missing).
 #' @param measurement_type_csv Optional path to
 #'   \code{metadata/measurement_type.csv}. When supplied, populates the
 #'   \code{measurement_types} block with one entry per canonical type:
@@ -2838,6 +2840,11 @@ merge_metadata_json <- function(
       if (is.na(tbl) || is.na(col) || tbl == "" || col == "") next
       key <- paste0(tbl, ".", col)
       entry <- columns_meta[[key]] %||% list(name_long = NULL, units = NULL, description_md = "")
+      # a row with `replace` TRUE corrects what an ingest wrote (its description is wrong, not
+      # missing): its non-empty values win
+      if ("replace" %in% names(d_rc) && isTRUE(as.logical(d_rc$replace[i])))
+        for (f in intersect(c("name_long", "units", "description_md"), names(d_rc)))
+          if (!is.na(d_rc[[f]][i]) && nzchar(d_rc[[f]][i])) entry[[f]] <- d_rc[[f]][i]
       if ("name_long"      %in% names(d_rc)) entry <- fill_if_empty(entry, "name_long",      d_rc$name_long[i])
       if ("units"          %in% names(d_rc)) entry <- fill_if_empty(entry, "units",          d_rc$units[i])
       if ("description_md" %in% names(d_rc)) entry <- fill_if_empty(entry, "description_md", d_rc$description_md[i])

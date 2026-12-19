@@ -34,7 +34,9 @@ metadata.json (e.g. \code{cruise_summary}, \code{spatial}).}
 
 \item{release_columns_csv}{Optional path to a CSV with columns
 \code{table, column, name_long, units, description_md} for release-only
-columns.}
+columns. Its values fill only what the ingests left empty, except on a row
+whose optional \code{replace} column is \code{TRUE}: there its non-empty
+values replace an ingest's (a description that is wrong, not missing).}
 
 \item{measurement_type_csv}{Optional path to
 \code{metadata/measurement_type.csv}. When supplied, populates the
