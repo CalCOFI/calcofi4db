@@ -1,12 +1,11 @@
 # calcofi4db (development version)
 
-- **`obs_attribute.count` is `DOUBLE`, not `INTEGER`.** A provider that scales a subsample's
-  count to the whole sample reports fractional individuals: the phyllosoma source's tow 679
-  (aliquot adjustment 1.0917) gives stages 1 and 2 as 6.55 and 1.09, and the `INTEGER` column
-  `append_obs_attribute()` created rounded them to 7 and 1 on insert (download audit,
-  2026-12-16). Whole counts are unchanged in value. The released `obs_attribute.count` becomes
-  `DOUBLE` once any shard staged with this version joins the union (`UNION ALL BY NAME`
-  widens the others); a consumer that reads it as an integer should read a number.
+- **`append_obs_attribute()` refuses a fractional `count` instead of rounding it.** The column is
+  `INTEGER`, and DuckDB rounded on insert without a word: the phyllosoma source's tow 679 gives
+  stages 1 and 2 as 6.55 and 1.09 (a subsample count scaled to the whole sample) and they were
+  published as 7 and 1 (download audit, 2026-12-16). The column type is unchanged; a scaled,
+  fractional count goes in `bin_value` with `count` NULL, as a measured quantity on an attribute
+  row already does.
 
 # calcofi4db 4.44.2
 
