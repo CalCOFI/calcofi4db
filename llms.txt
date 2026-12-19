@@ -994,6 +994,9 @@ check for other functions or datasets not captured by above categories
 
   Build the `versions.json` register of every release under a prefix
 
+- [`bundle_borrow_meta()`](https://calcofi.io/calcofi4db/reference/bundle_borrow_meta.md)
+  : Describe borrowed columns with their store table's metadata
+
 - [`bundle_build_tables()`](https://calcofi.io/calcofi4db/reference/bundle_build_tables.md)
   : Build a dataset's bundle tables in a DuckDB connection
 
@@ -1028,6 +1031,12 @@ check for other functions or datasets not captured by above categories
 
 - [`bundle_manifest_entry()`](https://calcofi.io/calcofi4db/reference/bundle_manifest_entry.md)
   : One dataset's entry in the bundle manifest the website reads
+
+- [`BUNDLE_OBS_BORROW`](https://calcofi.io/calcofi4db/reference/bundle_obs_borrow.md)
+  [`bundle_obs_borrow()`](https://calcofi.io/calcofi4db/reference/bundle_obs_borrow.md)
+  :
+
+  Borrow the store's own columns back onto a bundle's `obs`
 
 - [`bundle_plan()`](https://calcofi.io/calcofi4db/reference/bundle_plan.md)
   : Plan a dataset's bundle: which tables, cut how, and what is left out

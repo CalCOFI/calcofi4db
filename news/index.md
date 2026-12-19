@@ -1,6 +1,36 @@
 # Changelog
 
-## calcofi4db (development version)
+## calcofi4db 4.47.0
+
+- **A bundle’s `obs` carries the standard counts again** (download audit
+  2026-12-16, finding 40). The catalog’s `obs` view projects only the
+  columns every observation shares, so the bundle, which reads that
+  view, never carried `obs_bio`’s own columns.
+  `bundle_build_tables(borrow = )` joins named columns back from other
+  release tables by a unique key, each only where one of the dataset’s
+  rows fills it (a repeated key stops the build);
+  [`bundle_obs_borrow()`](https://calcofi.io/calcofi4db/reference/bundle_obs_borrow.md)
+  and `BUNDLE_OBS_BORROW` name them for `obs`: `density_per_10m2`,
+  `density_per_1000m3`, `std_haul_factor`, `prop_sorted`,
+  `volume_sampled_m3`, `tow_type`.
+  [`bundle_borrow_meta()`](https://calcofi.io/calcofi4db/reference/bundle_borrow_meta.md)
+  describes them in `columns.csv` / `datapackage.json` from their
+  `obs_bio` metadata.
+
+- **`data_stage` beside `sample_key`** (finding 18): a table whose rows
+  sit on staged events (the sample’s `data_stage`, else its root
+  event’s) gains `data_stage`, so a preliminary CTD value says so in
+  `obs.csv`. Added only where a row has a stage.
+
+- **`source_label` beside `taxon_key`** (findings 37 and 46): the
+  provider’s own name from the bundle’s `dataset_taxon`
+  (`ds_common_name`, else `ds_scientific_name`; several joined by `;`,
+  never fanning rows out). A class the provider counts that is not a
+  taxon (bacteria, picoeukaryotes, eggs, nauplii) is named there; it
+  never goes into `common_name`.
+
+- These ride in zip format 2 (`CC_PUBLISH_FORMAT`), which no published
+  zip carries yet.
 
 - **[`append_obs_attribute()`](https://calcofi.io/calcofi4db/reference/append_obs_attribute.md)
   refuses a fractional `count` instead of rounding it.** The column is
@@ -9,7 +39,9 @@
   count scaled to the whole sample) and they were published as 7 and 1
   (download audit, 2026-12-16). The column type is unchanged; a scaled,
   fractional count goes in `bin_value` with `count` NULL, as a measured
-  quantity on an attribute row already does. \# calcofi4db 4.46.0
+  quantity on an attribute row already does.
+
+## calcofi4db 4.46.0
 
 - **Every download bundle is a Frictionless Data Package (v2).**
   [`write_bundle()`](https://calcofi.io/calcofi4db/reference/write_bundle.md)
@@ -27,7 +59,6 @@
   / `read_resource()`) and Python (`frictionless.Package()`) read the
   CSV tables with their types in one call. The README gains “Open it
   with its types and units”.
-
 - [`bundle_field_type()`](https://calcofi.io/calcofi4db/reference/bundle_field_type.md):
   the tested DuckDB → Table Schema type map (CSV timestamps declare the
   exact strptime format the writer emits; a sub-second or zoned
@@ -36,7 +67,6 @@
   frictionless-py’s pyarrow/pandas reader). An Excel workbook is one
   resource per sheet (`dialect.sheetName`, plus frictionless-py’s
   `excel.sheet`).
-
 - [`bundle_key_checks()`](https://calcofi.io/calcofi4db/reference/bundle_key_checks.md):
   the release’s declared primary and foreign keys (`relationships.json`,
   passed as `write_bundle(relationships = )`) are written only where
@@ -46,7 +76,6 @@
   [`write_bundle()`](https://calcofi.io/calcofi4db/reference/write_bundle.md)
   and
   [`bundle_datapackage()`](https://calcofi.io/calcofi4db/reference/bundle_datapackage.md).
-
 - `CC_PUBLISH_FORMAT[["zip"]]` is `"2"`, so the next publisher run
   rebuilds and republishes every zip.
   [`bundle_manifest_entry()`](https://calcofi.io/calcofi4db/reference/bundle_manifest_entry.md)
@@ -55,10 +84,8 @@
   [`dataset_distributions()`](https://calcofi.io/calcofi4db/reference/dataset_distributions.md)
   carries it onto the `kind = "bundle"` rows of `datasets.json` (schema
   property added); an older manifest entry claims nothing.
-
 - [`bundle_citation()`](https://calcofi.io/calcofi4db/reference/bundle_citation.md)
   also returns the plain `dataset_text` and `release_text`.
-
 - **Every download bundle carries the dataset’s `METHODS.md`** (decision
   of the 2026-12-17 call: a methods section per dataset, so a download
   says what it holds). New `R/methods.R`: `METHODS_SECTIONS` (the eight
@@ -75,18 +102,15 @@
   trip’s `*…*` placeholder counts as unwritten) and
   [`read_dataset_methods()`](https://calcofi.io/calcofi4db/reference/read_dataset_methods.md)
   (stops when missing or empty).
-
 - `write_bundle(methods = )` is required: it writes `METHODS.md` beside
   `README.md` in every zip and stops without it.
   `bundle_datapackage(documents = )` lists `README.md` and `METHODS.md`
   as resources after the tables (`format: md`, no `type`, with `bytes`
   and `hash`; frictionless-py validates them as text). The README lists
   `METHODS.md` and points to it.
-
 - [`build_dataset_catalog()`](https://calcofi.io/calcofi4db/reference/build_dataset_catalog.md):
   a record’s `links.methods` is the URL of its `METHODS.md` when the
   metadata tree holds one, else null (schema property added).
-
 - [`merge_metadata_json()`](https://calcofi.io/calcofi4db/reference/merge_metadata_json.md):
   a `release_columns.csv` row whose optional `replace` column is `TRUE`
   replaces an ingest’s name, units or description (a description that is

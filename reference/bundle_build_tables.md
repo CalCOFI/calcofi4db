@@ -10,7 +10,14 @@ without a join:
 ## Usage
 
 ``` r
-bundle_build_tables(con, plan, dataset_key, from_sql, prefix = "bundle_")
+bundle_build_tables(
+  con,
+  plan,
+  dataset_key,
+  from_sql,
+  prefix = "bundle_",
+  borrow = list()
+)
 ```
 
 ## Arguments
@@ -38,12 +45,19 @@ bundle_build_tables(con, plan, dataset_key, from_sql, prefix = "bundle_")
 
   name prefix of the tables written
 
+- borrow:
+
+  named list, bundle table -\> `list(from, by, columns)`: `from` a named
+  character of `FROM` expressions (each filtered to the dataset when it
+  has `dataset_key`), `by` the key they join on (unique in them),
+  `columns` the columns to carry
+
 ## Value
 
 A data frame, one row per table written (presentation order): `table`,
 `rows`, `n_columns`, `dropped` (comma-separated columns left out),
-`added` (comma-separated columns added). A companion table with no rows
-is dropped and not listed.
+`added` (comma-separated columns added, borrowed ones included). A
+companion table with no rows is dropped and not listed.
 
 ## Details
 
@@ -53,12 +67,24 @@ is dropped and not listed.
 
 - beside `site_key` on `sample` itself: `line`, `station`;
 
-- beside `taxon_key`: `scientific_name`, `common_name` (from `taxon`);
+- beside `sample_key`: `data_stage` (from `sample`, else the sample's
+  root event), only where one of the table's rows has a stage, so a
+  preliminary value says so in the file a user opens first;
+
+- beside `taxon_key`: `scientific_name`, `common_name` (from `taxon`),
+  and `source_label`, the provider's own name from `dataset_taxon`
+  (`ds_common_name`, else `ds_scientific_name`), only where the bundle
+  carries one: a class the provider counts that is not a taxon keeps its
+  name there and never in `common_name`;
 
 - beside `measurement_type`: `units` (from `measurement_type`).
 
 A column is only added to a table that does not already carry one by
-that name, and never to the table it comes from. Rows are stored under
+that name, and never to the table it comes from. `borrow` joins named
+columns back from other release tables by a unique key (the catalog's
+`obs` view leaves the standard counts on `obs_bio`; see
+[`bundle_obs_borrow()`](https://calcofi.io/calcofi4db/reference/bundle_obs_borrow.md)),
+each only where one of the bundle's rows fills it. Rows are stored under
 `ORDER BY ALL`, so a table's order is a function of its content (the
 zips are hashed). Intermediate tables are dropped.
 
