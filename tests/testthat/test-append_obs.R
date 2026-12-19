@@ -47,6 +47,29 @@ test_that("obs_attribute stage bins sum to the abundance headline; length bins a
   expect_equal(lab, "preflexion")
 })
 
+# regression (download audit 2026-12-16, phyllosoma tow 679): the provider scaled a
+# subsample's stage counts to the whole sample (6.55, 1.09); an INTEGER `count`
+# column rounded them to 7 and 1 on insert. A whole count must still read back whole.
+test_that("obs_attribute keeps a fractional (scaled) count as given", {
+  con <- get_duckdb_con(":memory:")
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+
+  append_obs_attribute(con, "
+    SELECT * FROM (VALUES
+      ('aa', 'aa:tow:1', 'worms:1', 'phyllosoma', 'stage', 1.0, NULL, 6.55, NULL),
+      ('aa', 'aa:tow:1', 'worms:1', 'phyllosoma', 'stage', 2.0, NULL, 1.09, NULL),
+      ('aa', 'aa:tow:2', 'worms:1', 'phyllosoma', 'stage', 1.0, NULL, 3,    NULL))")
+
+  d <- DBI::dbGetQuery(con,
+    "SELECT sample_key, bin_value, count FROM obs_attribute ORDER BY sample_key, bin_value")
+  expect_equal(d$count, c(6.55, 1.09, 3))
+  expect_type(d$count, "double")
+  ty <- DBI::dbGetQuery(con, "
+    SELECT data_type FROM information_schema.columns
+    WHERE table_name = 'obs_attribute' AND column_name = 'count'")$data_type
+  expect_equal(ty, "DOUBLE")
+})
+
 # NaN is not NULL — it survives IS NOT NULL, reaches the release, and yields no
 # hex_id while still looking like a position. Releasing ungridded observations
 # is what first exposed 9,030 such rows; before that the `grid_key IS NOT NULL`

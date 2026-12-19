@@ -1,3 +1,13 @@
+# calcofi4db (development version)
+
+- **`obs_attribute.count` is `DOUBLE`, not `INTEGER`.** A provider that scales a subsample's
+  count to the whole sample reports fractional individuals: the phyllosoma source's tow 679
+  (aliquot adjustment 1.0917) gives stages 1 and 2 as 6.55 and 1.09, and the `INTEGER` column
+  `append_obs_attribute()` created rounded them to 7 and 1 on insert (download audit,
+  2026-12-16). Whole counts are unchanged in value. The released `obs_attribute.count` becomes
+  `DOUBLE` once any shard staged with this version joins the union (`UNION ALL BY NAME`
+  widens the others); a consumer that reads it as an integer should read a number.
+
 # calcofi4db 4.44.2
 
 - **`zenodo_doi_for_tag()` asks Zenodo for the version by name.** Its fallback listed every

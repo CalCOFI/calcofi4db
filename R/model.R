@@ -101,6 +101,9 @@ ns_key <- function(dataset_key, sample_type, id_sql) {
 # attribute (length mm, stage no.; NULL for categorical), `bin_label` = its
 # category label (preflexion, Flying), `count` = individuals. Supersedes the old
 # `obs_freq` (same columns; adds behavior rows + the taxon_key rename).
+# `count` is DOUBLE, not INTEGER: a provider that scales a subsample count to the
+# whole sample reports fractional individuals (phyllosoma tow 679: stages 1-2 are
+# 6.55 and 1.09), and an INTEGER column rounded them to 7 and 1 on insert.
 .ensure_obs_attribute_schema <- function(con, tbl = "obs_attribute") {
   DBI::dbExecute(con, glue::glue(
     "CREATE TABLE IF NOT EXISTS {tbl} (
@@ -112,7 +115,7 @@ ns_key <- function(dataset_key, sample_type, id_sql) {
        measurement_type  VARCHAR,
        bin_value         DOUBLE,
        bin_label         VARCHAR,
-       count             INTEGER,
+       count             DOUBLE,
        measurement_qual  VARCHAR)"))
   invisible(tbl)
 }
@@ -264,7 +267,9 @@ append_obs <- function(con, select_sql, obs_tbl = "obs", res_max = CC_H3_RES_MAX
 #' behavior. `select_sql` must yield `dataset_key`, `sample_key`, `taxon_key`,
 #' `life_stage`, `measurement_type` (the attribute, e.g. `body_length`/`stage`/
 #' `behavior`), `bin_value` (numeric bin / stage no.), `bin_label` (category
-#' label), `count`, `measurement_qual` by name.
+#' label), `count`, `measurement_qual` by name. `count` is stored as `DOUBLE` and
+#' kept as the provider gives it: a count scaled from a subsample to the whole
+#' sample may be fractional, so never `CAST(... AS INTEGER)` it in `select_sql`.
 #' @inheritParams append_obs
 #' @param tbl target table (default `"obs_attribute"`)
 #' @return (invisibly) the total row count of `tbl` after the append
