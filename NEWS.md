@@ -6,6 +6,67 @@
   published as 7 and 1 (download audit, 2026-12-16). The column type is unchanged; a scaled,
   fractional count goes in `bin_value` with `count` NULL, as a measured quantity on an attribute
   row already does.
+# calcofi4db 4.46.0
+
+- **Every download bundle is a Frictionless Data Package (v2).** `write_bundle()` writes
+  `datapackage.json` into every zip (after `LICENSE.txt`), built by the new
+  `bundle_datapackage()` from the same inputs as `columns.csv`, `LICENSE.txt` and
+  `CITATION.md`: package `name`, `id` (dataset DOI, else its calcofi.io page), `version`,
+  `created` (the release's fixed instant, so zips stay byte-reproducible), `licenses`,
+  `contributors`, `sources`, `keywords`, the citation text; one resource per table with a Table
+  Schema whose fields carry `description` and the units as the custom property `unit`. R
+  (`frictionless::read_package()` / `read_resource()`) and Python (`frictionless.Package()`) read
+  the CSV tables with their types in one call. The README gains "Open it with its types and units".
+- `bundle_field_type()`: the tested DuckDB → Table Schema type map (CSV timestamps declare the
+  exact strptime format the writer emits; a sub-second or zoned timestamp is now written with a
+  fixed format, in UTC; a Parquet UUID is `any`, a Parquet integer column with a NULL `number`,
+  both for frictionless-py's pyarrow/pandas reader). An Excel workbook is one resource per sheet
+  (`dialect.sheetName`, plus frictionless-py's `excel.sheet`).
+- `bundle_key_checks()`: the release's declared primary and foreign keys
+  (`relationships.json`, passed as `write_bundle(relationships = )`) are written only where they
+  hold on the bundle's own rows (unique and non-NULL; zero orphans); the rest are reported with
+  why, as the `key_checks` attribute of `write_bundle()` and `bundle_datapackage()`.
+- `CC_PUBLISH_FORMAT[["zip"]]` is `"2"`, so the next publisher run rebuilds and republishes every
+  zip. `bundle_manifest_entry()` adds `conforms_to` (`CC_DATAPACKAGE_PROFILE`) to each written
+  bundle and `dataset_distributions()` carries it onto the `kind = "bundle"` rows of
+  `datasets.json` (schema property added); an older manifest entry claims nothing.
+- `bundle_citation()` also returns the plain `dataset_text` and `release_text`.
+- **Every download bundle carries the dataset's `METHODS.md`** (decision of the 2026-12-17 call:
+  a methods section per dataset, so a download says what it holds). New `R/methods.R`:
+  `METHODS_SECTIONS` (the eight fixed sections) and `METHODS_TODO` (the line an unwritten one
+  holds), `dataset_methods_path()` / `dataset_methods_url()` (`metadata/{provider}/{dataset}/METHODS.md`
+  in CalCOFI/workflows), `methods_skeleton()` (a first file filled only from the dataset's
+  `dataset_meta.yml`, each paragraph citing its field), `check_dataset_methods()` (present, every
+  section, how many unwritten; a Google Docs round trip's `*…*` placeholder counts as unwritten)
+  and `read_dataset_methods()` (stops when missing or empty).
+- `write_bundle(methods = )` is required: it writes `METHODS.md` beside `README.md` in every zip
+  and stops without it. `bundle_datapackage(documents = )` lists `README.md` and `METHODS.md` as
+  resources after the tables (`format: md`, no `type`, with `bytes` and `hash`; frictionless-py
+  validates them as text). The README lists `METHODS.md` and points to it.
+- `build_dataset_catalog()`: a record's `links.methods` is the URL of its `METHODS.md` when the
+  metadata tree holds one, else null (schema property added).
+- `merge_metadata_json()`: a `release_columns.csv` row whose optional `replace` column is `TRUE`
+  replaces an ingest's name, units or description (a description that is wrong, not missing);
+  every other row still only fills what the ingests left empty.
+
+# calcofi4db 4.45.0
+
+- **`read_csv_files()` / `read_csv_metadata()` guess each column's type from the whole file**
+  (new argument `guess_max = Inf`). readr guessed from the first 1,000 rows, so a column blank
+  until late in a file was read as logical and every later value was lost: in the CalCOFI
+  bottle file (895,371 rows) pH1 (84 values), pH2 (10), DIC2 (224), TA2 (234) and the DIC
+  quality comment (55), all blank until row 797,208 (Betty Huang's download audit, 2026-12-16).
+  A value that still does not parse as its column's type now stops the read, naming the file,
+  row and column, instead of turning into NA. Measured on every file the two callers read
+  (bottle: 2 files; ichthyo: 17): only those five bottle columns change.
+- **`pair_duplicate_samples()`** pairs each duplicate sample with the nearest primary on the
+  same group (cast) within `max_dz` metres (ties: the same depth, then the shallower), and
+  **`average_duplicate_values()`** averages each pair per measurement type where
+  `|duplicate - primary|` is at or within that type's limit, the `prob` quantile of the
+  unflagged pairs' differences. A pair with a member the quality predicate rejects is never
+  averaged and never sets the limit; a type only one member has is neither averaged nor
+  filled; a type with fewer than `min_pairs` (default 10) unflagged pairs gets no limit and is
+  not averaged (one pair's percentile is its own difference). Written for the bottle database's RecInd 6 (Rasmus Swalethorp, 2026-12-09/10).
 
 # calcofi4db 4.44.2
 

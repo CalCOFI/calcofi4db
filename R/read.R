@@ -6,6 +6,12 @@
 #' @param dir_csv Directory containing CSV files
 #' @param dir_ingest Directory to store metadata files
 #' @param create_dirs Whether to create directories if they don't exist
+#' @param guess_max rows readr reads to guess each column's type. The default, `Inf`, guesses
+#'   from the whole file: with readr's own default (1,000 rows) a column blank until late in the
+#'   file is read as logical and every value after the guess is lost. The CalCOFI bottle file
+#'   (895,371 rows) lost pH1, pH2, DIC2, TA2 and the DIC comments, blank until row 797,208, this
+#'   way until calcofi4db 4.45.0. A value that still does not parse as the guessed type stops the
+#'   read, naming the file, column and row, rather than turning into NA.
 #'
 #' @return A list with two data frames: tables and fields metadata
 #' @export
@@ -18,7 +24,7 @@
 #'   dir_csv = "/path/to/data/provider/dataset",
 #'   dir_ingest = "/path/to/ingest/provider/dataset")
 #' }
-read_csv_metadata <- function(dir_csv, dir_ingest, create_dirs = TRUE) {
+read_csv_metadata <- function(dir_csv, dir_ingest, create_dirs = TRUE, guess_max = Inf) {
   # check if directories exist
   if (!dir.exists(dir_csv)) {
     stop(glue::glue("CSV directory does not exist: {dir_csv}"))
@@ -40,18 +46,7 @@ read_csv_metadata <- function(dir_csv, dir_ingest, create_dirs = TRUE) {
       file_info     = purrr::map(csv, file.info),
       file_size     = purrr::map_dbl(file_info, ~ .x$size),
       last_modified = purrr::map(file_info, ~ .x$mtime) |> purrr::list_c(),
-      data          = purrr::map(csv, \(f) {
-        d <- readr::read_csv(f, show_col_types = FALSE)
-        # fix non-UTF-8 column names (e.g. µ from Latin-1 encoded CSVs)
-        # by re-reading with Latin-1 locale so readr converts to UTF-8
-        if (any(!validUTF8(names(d)))) {
-          d <- readr::read_csv(
-            f,
-            locale         = readr::locale(encoding = "Latin1"),
-            show_col_types = FALSE)
-        }
-        d
-      }),
+      data          = purrr::map(csv, \(f) read_csv_typed(f, guess_max = guess_max)),
       nrow          = purrr::map_int(data, nrow),
       ncol          = purrr::map_int(data, ncol),
       flds          = purrr::map2(tbl, data, \(tbl, data) {
@@ -79,6 +74,30 @@ read_csv_metadata <- function(dir_csv, dir_ingest, create_dirs = TRUE) {
     fields = d_flds_in,
     data = d
   )
+}
+
+# one CSV, its column types guessed from `guess_max` rows (the whole file by default), stopping on
+# any value that does not parse as its column's type: readr would otherwise turn it into NA and
+# report it only through problems(), which nothing read
+read_csv_typed <- function(f, guess_max = Inf) {
+  # readr's parse warning is muffled: the problems() check below stops instead
+  rd <- function(...) withCallingHandlers(
+    readr::read_csv(f, guess_max = guess_max, show_col_types = FALSE, progress = FALSE, ...),
+    vroom_parse_issue = function(w) invokeRestart("muffleWarning"))
+  d <- rd()
+  # fix non-UTF-8 column names (e.g. µ from Latin-1 encoded CSVs)
+  # by re-reading with Latin-1 locale so readr converts to UTF-8
+  if (any(!validUTF8(names(d))))
+    d <- rd(locale = readr::locale(encoding = "Latin1"))
+  p <- readr::problems(d)
+  if (nrow(p) > 0) {
+    p1 <- p[1, ]
+    stop(glue::glue(
+      "{basename(f)}: {nrow(p)} value(s) do not parse as their column's guessed type and would ",
+      "be read as NA; first at row {p1$row}, column {p1$col}: expected {p1$expected}, ",
+      "found '{p1$actual}'"), call. = FALSE)
+  }
+  d
 }
 
 #' Read CSV Files and Their Metadata
@@ -120,6 +139,8 @@ read_csv_metadata <- function(dir_csv, dir_ingest, create_dirs = TRUE) {
 #' @param sync_archive Whether to sync local files to GCS archive (default: TRUE).
 #'   Only applies when using dir_data (local files).
 #' @param verbose Print detailed messages. Default: FALSE
+#' @param guess_max rows read to guess each column's type, passed to [read_csv_metadata()];
+#'   `Inf` (the default since 4.45.0) guesses from the whole file.
 #' @param field_descriptions Named list of CSV file paths containing field
 #'   metadata for auto-populating descriptions and units in the generated
 #'   `flds_redefine.csv`. See [create_redefinition_files()] for details.
@@ -179,7 +200,8 @@ read_csv_files <- function(
     archive_prefix     = "archive",
     sync_archive       = TRUE,
     verbose            = FALSE,
-    field_descriptions = NULL) {
+    field_descriptions = NULL,
+    guess_max          = Inf) {
 
   # determine source: GCS archive or local
   archive_info <- NULL
@@ -287,7 +309,7 @@ read_csv_files <- function(
   flds_rd_csv <- file.path(dir_ingest, "flds_redefine.csv")
 
   # read CSV metadata and data
-  d_csv <- read_csv_metadata(dir_csv, dir_ingest)
+  d_csv <- read_csv_metadata(dir_csv, dir_ingest, guess_max = guess_max)
 
   # add GCS paths to data tibble for provenance tracking
   if (!is.na(archive_info$archive_path)) {

@@ -14,4 +14,8 @@ reaches users only when its entry here is bumped — which gives every object of
 publisher a new \code{content_hash}, a new path and a new upload. Record a bump in
 workflows' RELEASES.md.
 }
+\details{
+\code{zip} 2 (calcofi4db 4.46.0): every bundle carries \code{datapackage.json}, a Frictionless
+Data Package v2 descriptor (\code{\link[=bundle_datapackage]{bundle_datapackage()}}).
+}
 \concept{publish}

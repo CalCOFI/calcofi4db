@@ -55,6 +55,8 @@ rec_a <- list(dataset_key = "ds_a", dataset_name = "Dataset A", tables = list("s
                                  contact = "mailto:doe@prov.example", pi_names = list("J Doe")))
 rec_b <- list(dataset_key = "ds_b", dataset_name = "Derived B", tables = list("obs", "measurement_type"),
               provider = list(key = "prov", name = "Provider Lab"), attribution = list())
+# a METHODS.md every bundle carries (write_bundle() stops without one)
+methods_fx <- "# Methods: Dataset A\n\n## What was measured\n\nThings, by a method.\n"
 release_fx <- list(version = "v2026.11.14", release_date = "2026-11-14",
                    citation = "CalCOFI (2026). CalCOFI Integrated Database, release v2026.11.14 [Data set]. https://doi.org/10.5281/zenodo.1",
                    doi = "10.5281/zenodo.1", concept_doi = "10.5281/zenodo.0")
@@ -295,7 +297,7 @@ test_that("write_bundle() writes a zip per offered format, reproducibly", {
   p <- bundle_plan(rec_a, bundle_cols(con), supplemental = "obs_full")
   b <- bundle_build_tables(con, p, "ds_a", bundle_from())
   out <- withr::local_tempdir()
-  w <- write_bundle(con, rec_a, release_fx, b, p, file.path(out, "a"))
+  w <- write_bundle(con, rec_a, release_fx, b, p, methods = methods_fx, file.path(out, "a"))
   expect_equal(w$format, bundle_formats()); expect_true(all(w$written))
   expect_equal(w$file[1], "calcofi_ds_a_v2026.11.14_csv.zip")
   expect_true(all(file.exists(w$path))); expect_true(all(nchar(w$sha256) == 64))
@@ -303,13 +305,13 @@ test_that("write_bundle() writes a zip per offered format, reproducibly", {
   # members: one folder named like the zip; documents first, then the tables
   m <- zip::zip_list(w$path[1])$filename
   stem <- "calcofi_ds_a_v2026.11.14_csv/"
-  expect_equal(m[1:4], paste0(stem, c("README.md", "CITATION.md", "CITATION.bib", "LICENSE.txt")))
+  expect_equal(m[1:6], paste0(stem, c("README.md", "METHODS.md", "CITATION.md", "CITATION.bib", "LICENSE.txt", "datapackage.json")))
   expect_equal(tail(m, 1), paste0(stem, "columns.csv"))
   expect_true(paste0(stem, "obs.csv") %in% m)
   expect_length(unique(zip::zip_list(w$path[1])$timestamp), 1)   # one fixed instant
   # the same tables written again, elsewhere and later, are the same bytes
   Sys.sleep(1.1)
-  w2 <- write_bundle(con, rec_a, release_fx, b, p, file.path(out, "b"))
+  w2 <- write_bundle(con, rec_a, release_fx, b, p, methods = methods_fx, file.path(out, "b"))
   expect_identical(w2$sha256, w$sha256)
 })
 
@@ -319,7 +321,7 @@ test_that("write_bundle()'s CSV, workbook and Parquet hold the same rows", {
   p <- bundle_plan(rec_a, bundle_cols(con))
   b <- bundle_build_tables(con, p, "ds_a", bundle_from())
   out <- withr::local_tempdir()
-  w <- write_bundle(con, rec_a, release_fx, b, p, out)
+  w <- write_bundle(con, rec_a, release_fx, b, p, methods = methods_fx, out)
   x <- withr::local_tempdir()
   for (z in w$path) zip::unzip(z, exdir = x)
   csv <- utils::read.csv(file.path(x, "calcofi_ds_a_v2026.11.14_csv", "obs.csv"), na.strings = "")
@@ -346,7 +348,7 @@ test_that("write_bundle() stops, with the size, when a zip is too large for a br
   con <- bundle_fixture_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   p <- bundle_plan(rec_a, bundle_cols(con))
   b <- bundle_build_tables(con, p, "ds_a", bundle_from())
-  expect_error(write_bundle(con, rec_a, release_fx, b, p, withr::local_tempdir(), max_bytes = 100),
+  expect_error(write_bundle(con, rec_a, release_fx, b, p, methods = methods_fx, withr::local_tempdir(), max_bytes = 100),
                "calcofi_ds_a_v2026.11.14_csv.zip is .* GB, over")
 })
 
@@ -354,7 +356,7 @@ test_that("bundle_manifest_entry() is the site's contract: a url per file, a rea
   con <- bundle_fixture_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   p <- bundle_plan(rec_a, bundle_cols(con), supplemental = "obs_full")
   b <- bundle_build_tables(con, p, "ds_a", bundle_from())
-  w <- write_bundle(con, rec_a, release_fx, b, p, withr::local_tempdir(), xlsx_max_rows = 2)
+  w <- write_bundle(con, rec_a, release_fx, b, p, methods = methods_fx, withr::local_tempdir(), xlsx_max_rows = 2)
   fp <- publish_fingerprint(data = bundle_table_signatures(con, b$table))
   e <- bundle_manifest_entry(rec_a, "v2026.11.14", "2026-11-14", "v2026.11.20", fp, b, p, w,
                              license_kind = "standard", has_provider_citation = TRUE)
@@ -368,6 +370,7 @@ test_that("bundle_manifest_entry() is the site's contract: a url per file, a rea
   expect_equal(e$content_hash, fp$content_hash); expect_equal(e$data_hash, fp$data_hash)
   expect_equal(e$since, "v2026.11.14")
   expect_equal(csv$rows$obs, 3); expect_true(csv$excel_openable); expect_equal(csv$bytes, w$bytes[1])
+  expect_equal(csv$conforms_to, "https://datapackage.org/profiles/2.0/datapackage.json")
   xl <- e$bundles[[2]]
   expect_false(xl$written); expect_null(xl$url); expect_match(xl$reason, "Not offered as an Excel workbook")
   expect_equal(e$excluded[[1]]$table, "obs_full")
@@ -390,6 +393,12 @@ test_that("dataset_distributions() carries bundles: this release's entry, else t
   expect_equal(b[[1]]$release, "v2026.11.01"); expect_equal(b[[1]]$format, "csv")
   expect_equal(b[[1]]$id, "calcofi_ds_a_v2026.11.01_csv"); expect_equal(b[[1]]$media_type, "application/zip")
   expect_equal(b[[1]]$skipped, list(list(format = "xlsx", reason = "too big")))
+  # an entry from before the Data Package (no conforms_to) claims none; one from 4.46.0 carries it
+  expect_null(b[[1]]$conforms_to)
+  man$datasets[[1]]$bundles[[1]]$conforms_to <- CC_DATAPACKAGE_PROFILE
+  b1 <- Filter(function(r) identical(r$kind, "bundle"),
+               dataset_distributions("ds_a", list(), list(), bundles = man, version = "v2026.11.01"))
+  expect_equal(b1[[1]]$conforms_to, CC_DATAPACKAGE_PROFILE)
   # no entry for the release being built (the publisher runs after it): the newest
   d <- dataset_distributions("ds_a", list(), list(), bundles = man, version = "v2026.12.01")
   expect_equal(Filter(function(r) identical(r$kind, "bundle"), d)[[1]]$release, "v2026.11.14")
@@ -418,4 +427,256 @@ test_that("a curated distribution.csv row cannot claim kind bundle (record-only,
 
 test_that("STAC reads a bundle as application/zip data", {
   expect_equal(.stac_media_type("https://x.example/calcofi_dic_v2026.11.14_csv.zip"), "application/zip")
+})
+
+# Frictionless Data Package (datapackage.json, calcofi4db 4.46.0) ---------------------------
+
+rels_fx <- list(
+  primary_keys = list(obs = "obs_id", sample = "sample_key", taxon = "taxon_key",
+                      measurement_type = "measurement_type", cruise = "cruise_key", grid = "grid_key"),
+  foreign_keys = list(
+    list(table = "obs", column = "sample_key", ref_table = "sample", ref_column = "sample_key"),
+    list(table = "sample", column = "parent_sample_key", ref_table = "sample", ref_column = "sample_key"),
+    list(table = "obs", column = "taxon_key", ref_table = "taxon", ref_column = "taxon_key"),
+    list(table = "obs", column = "taxon_key", ref_table = "taxon", ref_column = "taxon_key"),   # declared twice
+    list(table = "sample", column = "grid_key", ref_table = "grid", ref_column = "grid_key"),
+    list(table = "ghost", column = "x", ref_table = "obs", ref_column = "obs_id")))
+
+bundle_dp_fx <- function(con, format = "csv", relationships = rels_fx) {
+  p <- bundle_plan(rec_a, bundle_cols(con))
+  b <- bundle_build_tables(con, p, "ds_a", bundle_from())
+  cols <- bundle_columns(con, b$table, list(`obs.measurement_value` = list(description_md = "The measured value."),
+                                            `sample.latitude` = list(units = "decimal degrees", description_md = "Latitude.")))
+  files <- data.frame(table = b$table, path = paste0(b$table, ".", format), bytes = 10, sha256 = "ab",
+                      stringsAsFactors = FALSE)
+  bundle_datapackage(con, rec_a, release_fx, format, b, cols, bundle_license(rec_a), bundle_citation(rec_a, release_fx),
+                     files, relationships = relationships)
+}
+
+test_that("bundle_datapackage() is a Data Package v2 descriptor with the package's own facts", {
+  con <- bundle_fixture_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  dp <- bundle_dp_fx(con)
+  expect_equal(names(dp)[1:8], c("$schema", "name", "id", "title", "description", "homepage", "version", "created"))
+  expect_equal(dp$`$schema`, "https://datapackage.org/profiles/2.0/datapackage.json")
+  expect_equal(dp$name, "calcofi_ds_a_v2026.11.14_csv")
+  expect_equal(dp$id, "https://doi.org/10.1/abc")                       # the dataset DOI
+  expect_equal(dp$homepage, "https://calcofi.io/datasets/ds_a/")
+  expect_equal(dp$version, "v2026.11.14")
+  expect_equal(dp$created, "2026-11-14T00:00:00Z")                      # the release instant, never the clock
+  expect_equal(dp$licenses[[1]], list(name = "CC-BY-4.0", path = "https://creativecommons.org/licenses/by/4.0/",
+                                      title = "Creative Commons Attribution 4.0 International"))
+  expect_equal(dp$contributors[[1]], list(title = "J Doe", roles = list("creator")))
+  expect_equal(dp$contributors[[2]], list(title = "Provider Lab", path = "https://prov.example/",
+                                          roles = list("dataCurator")))
+  expect_equal(dp$contributors[[3]], list(title = "doe@prov.example", email = "doe@prov.example",
+                                          roles = list("contact")))
+  expect_equal(dp$sources[[1]]$path, "https://doi.org/10.5281/zenodo.1")
+  # a contact that is a URL is the contributor's path, never its email
+  rec_u <- rec_a; rec_u$attribution$contact <- "https://prov.example/contact"
+  du <- .compact(list(x = .bundle_contributors(rec_u)))$x
+  expect_equal(du[[length(du)]], list(title = "https://prov.example/contact", path = "https://prov.example/contact",
+                                      roles = list("contact")))
+  expect_match(dp$citation$dataset, "Doe J (2024)", fixed = TRUE)
+  expect_match(dp$citation$release, "release v2026.11.14", fixed = TRUE)
+  # one resource per table, in the bundle's order
+  r <- dp$resources[[1]]
+  expect_equal(vapply(dp$resources, `[[`, "", "name")[1:2], c("obs", "sample"))
+  expect_equal(r[c("name", "path", "type", "format", "mediatype", "encoding", "bytes", "hash")],
+               list(name = "obs", path = "obs.csv", type = "table", format = "csv", mediatype = "text/csv",
+                    encoding = "utf-8", bytes = 10, hash = "sha256:ab"))
+  expect_equal(r$schema$missingValues, list(""))
+  expect_equal(vapply(r$schema$fields, `[[`, "", "name"),
+               DBI::dbGetQuery(con, "DESCRIBE bundle_obs")$column_name)     # every column, in order
+  # no DOI: the dataset page is the id; no licence established: none written
+  rec_n <- rec_a; rec_n$attribution$doi <- NULL; rec_n$attribution$license <- NULL
+  b <- bundle_build_tables(con, bundle_plan(rec_n, bundle_cols(con)), "ds_a", bundle_from())
+  dn <- bundle_datapackage(con, rec_n, release_fx, "parquet", b, bundle_columns(con, b$table), bundle_license(rec_n),
+                           bundle_citation(rec_n, release_fx),
+                           data.frame(table = b$table, path = paste0(b$table, ".parquet"), bytes = 1, sha256 = "c"))
+  expect_equal(dn$id, "https://calcofi.io/datasets/ds_a/")
+  expect_null(dn$licenses)
+  expect_equal(dn$resources[[1]]$mediatype, "application/vnd.apache.parquet")
+  expect_null(dn$resources[[1]]$encoding); expect_null(dn$resources[[1]]$schema$missingValues)
+  expect_null(dn$resources[[1]]$bytes)                                  # frictionless-py cannot check a parquet's
+  # a workbook: one resource per sheet, at the workbook's path
+  dx <- bundle_datapackage(con, rec_a, release_fx, "xlsx", b, bundle_columns(con, b$table), bundle_license(rec_a),
+                           bundle_citation(rec_a, release_fx),
+                           data.frame(table = b$table, path = "w.xlsx", bytes = 1, sha256 = "c"))
+  expect_equal(unique(vapply(dx$resources, `[[`, "", "path")), "w.xlsx")
+  expect_equal(dx$resources[[2]]$dialect, list(sheetName = "sample", excel = list(sheet = "sample")))
+})
+
+test_that("bundle_datapackage() carries each column's description and unit, and says when units vary by row", {
+  con <- bundle_fixture_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  dp <- bundle_dp_fx(con)
+  fld <- function(tb, col) Find(function(f) f$name == col,
+                                Find(function(r) r$name == tb, dp$resources)$schema$fields)
+  expect_equal(fld("sample", "latitude")$unit, "decimal degrees")
+  expect_equal(fld("sample", "latitude")$description, "Latitude.")
+  expect_null(fld("obs", "obs_id")$unit)                                # no units: no property
+  mv <- fld("obs", "measurement_value")
+  expect_null(mv$unit)
+  expect_equal(mv$description, "The measured value. Units vary by row: see the `units` column.")
+  expect_equal(fld("obs", "datetime")[c("type", "format")], list(type = "datetime", format = "%Y-%m-%d %H:%M:%S"))
+})
+
+test_that("bundle_field_type() maps every DuckDB type to the Table Schema type that round-trips", {
+  ty <- function(...) bundle_field_type(...)$type
+  for (t in c("TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT", "UTINYINT", "UINTEGER", "UBIGINT"))
+    expect_equal(ty(t), "integer", info = t)
+  for (t in c("DOUBLE", "FLOAT", "REAL", "DECIMAL(9,3)", "decimal(18,2)"))
+    expect_equal(ty(t), "number", info = t)
+  expect_equal(bundle_field_type("BOOLEAN", "csv"),
+               list(type = "boolean", trueValues = list("true"), falseValues = list("false")))
+  expect_equal(bundle_field_type("BOOLEAN", "parquet"), list(type = "boolean"))
+  expect_equal(ty("DATE"), "date"); expect_equal(ty("TIME"), "time")
+  expect_equal(bundle_field_type("TIMESTAMP", "csv"), list(type = "datetime", format = "%Y-%m-%d %H:%M:%S"))
+  expect_equal(bundle_field_type("TIMESTAMP", "csv", fraction = TRUE)$format, "%Y-%m-%d %H:%M:%S.%f")
+  expect_equal(bundle_field_type("TIMESTAMP WITH TIME ZONE", "csv")$format, "%Y-%m-%dT%H:%M:%SZ")
+  expect_equal(bundle_field_type("TIMESTAMP", "parquet"), list(type = "datetime"))
+  expect_equal(bundle_field_type("UUID", "csv"), list(type = "string", format = "uuid"))
+  expect_equal(bundle_field_type("UUID", "xlsx"), list(type = "string", format = "uuid"))
+  expect_equal(bundle_field_type("UUID", "parquet"), list(type = "any"))   # pyarrow: a uuid.UUID object
+  # a Parquet integer column with a NULL is a number to frictionless-py (pandas float NaN)
+  expect_equal(ty("INTEGER", "parquet", has_null = TRUE), "number")
+  expect_equal(ty("INTEGER", "parquet", has_null = FALSE), "integer")
+  expect_equal(ty("INTEGER", "csv", has_null = TRUE), "integer")
+  expect_equal(ty("VARCHAR"), "string")
+  # a CSV cell holds DuckDB's text of a list or struct, which is not JSON: a string there
+  expect_equal(ty("INTEGER[]", "csv"), "string"); expect_equal(ty("INTEGER[]", "parquet"), "array")
+  expect_equal(ty("STRUCT(a INTEGER)", "csv"), "string"); expect_equal(ty("STRUCT(a INTEGER)", "parquet"), "object")
+  expect_error(bundle_field_type("VARCHAR", "pdf"))
+})
+
+test_that("a CSV timestamp is written in the one format its field declares", {
+  con <- DBI::dbConnect(duckdb::duckdb()); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  DBI::dbExecute(con, "SET TimeZone = 'America/Los_Angeles'")
+  DBI::dbExecute(con, "CREATE TABLE bundle_t AS SELECT * FROM (VALUES
+      (1, TIMESTAMP '2020-01-02 03:04:05', TIMESTAMP '2020-01-02 03:04:05.25', TIMESTAMPTZ '2020-01-02 03:04:05+00'),
+      (2, TIMESTAMP '2020-01-02 03:04:06', TIMESTAMP '2020-01-02 03:04:06', NULL)) x(id, ts, ts_frac, tstz)")
+  cc <- .bundle_csv_columns(con, "t")
+  expect_equal(cc$fraction, c(FALSE, FALSE, TRUE, FALSE))
+  expect_equal(cc$has_null, c(FALSE, FALSE, FALSE, FALSE))              # measured on integers only
+  expect_equal(cc$expr[2], '"ts"')                                      # whole seconds: the writer's own text
+  p <- withr::local_tempfile(fileext = ".csv")
+  DBI::dbExecute(con, sprintf("COPY (SELECT %s FROM bundle_t) TO '%s' (FORMAT CSV, HEADER, NULLSTR '')",
+                              paste(cc$expr, collapse = ", "), p))
+  x <- utils::read.csv(p, colClasses = "character", na.strings = "")
+  fmt <- vapply(seq_len(nrow(cc)), function(i)
+    .s(bundle_field_type(cc$column_type[i], "csv", cc$fraction[i])$format), "")
+  expect_equal(x$ts, c("2020-01-02 03:04:05", "2020-01-02 03:04:06"))
+  expect_equal(x$ts_frac, c("2020-01-02 03:04:05.250000", "2020-01-02 03:04:06.000000"))
+  expect_equal(x$tstz[1], "2020-01-02T03:04:05Z")                       # UTC, whatever the session zone
+  # every value parses with its field's strptime pattern (%f read as R's %OS)
+  for (i in 2:4) {
+    v <- x[[cc$column_name[i]]]; v <- v[!is.na(v)]
+    expect_false(anyNA(as.POSIXct(v, format = sub("%S\\.%f", "%OS", fmt[i]), tz = "UTC")), info = cc$column_name[i])
+  }
+})
+
+test_that("bundle_key_checks() writes a primary key only when it is unique and never NULL in the bundle", {
+  con <- bundle_fixture_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  b <- bundle_build_tables(con, bundle_plan(rec_a, bundle_cols(con)), "ds_a", bundle_from())
+  k <- bundle_key_checks(con, b$table, list(primary_keys = list(obs = "sample_key", taxon = "taxon_key",
+                                                                 sample = c("dataset_key", "sample_key"),
+                                                                 cruise = "nope")))
+  row <- function(tb) k[k$table == tb, ]
+  expect_false(row("obs")$written); expect_match(row("obs")$reason, "1 key value\\(s\\) repeated")
+  expect_true(row("taxon")$written)
+  expect_true(row("sample")$written)                                    # a composite key
+  expect_false(row("cruise")$written); expect_match(row("cruise")$reason, "column nope not in the bundle")
+  k2 <- bundle_key_checks(con, b$table, list(primary_keys = list(obs = "taxon_key")))
+  expect_false(k2$written); expect_match(k2$reason, "1 row\\(s\\) with a NULL key")
+  # and the descriptor carries only the verified ones
+  dp <- bundle_dp_fx(con, relationships = list(primary_keys = list(obs = "sample_key", taxon = "taxon_key")))
+  expect_null(dp$resources[[1]]$schema$primaryKey)
+  expect_equal(Find(function(r) r$name == "taxon", dp$resources)$schema$primaryKey, list("taxon_key"))
+  expect_equal(attr(dp, "key_checks")$written, c(FALSE, TRUE))
+})
+
+test_that("bundle_key_checks() writes a foreign key only with zero orphans in the bundle, and says why not", {
+  con <- bundle_fixture_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  b <- bundle_build_tables(con, bundle_plan(rec_a, bundle_cols(con)), "ds_a", bundle_from())
+  k <- bundle_key_checks(con, b$table, rels_fx)
+  fk <- k[k$kind == "foreignKey", ]
+  expect_equal(nrow(fk), 4)                                             # the duplicate once; ghost's edge not about it
+  expect_true(all(fk$written[fk$fields %in% c("sample_key", "parent_sample_key", "taxon_key")]))
+  g <- fk[fk$ref_table == "grid", ]
+  expect_false(g$written); expect_match(g$reason, "column sample.grid_key not in the bundle")
+  # an orphan: a taxon the bundle's taxon table lacks
+  DBI::dbExecute(con, "UPDATE bundle_obs SET taxon_key = 'tX' WHERE obs_id = 3")
+  k2 <- bundle_key_checks(con, b$table, rels_fx)
+  o <- k2[k2$kind == "foreignKey" & k2$fields == "taxon_key", ]
+  expect_false(o$written); expect_equal(o$n_bad, 1)
+  expect_match(o$reason, "1 row\\(s\\) whose value is not in taxon.taxon_key")
+  dp <- bundle_datapackage(con, rec_a, release_fx, "csv", b, bundle_columns(con, b$table), bundle_license(rec_a),
+                           bundle_citation(rec_a, release_fx),
+                           data.frame(table = b$table, path = paste0(b$table, ".csv"), bytes = 1, sha256 = "c"),
+                           relationships = rels_fx)
+  expect_equal(dp$resources[[1]]$schema$foreignKeys,
+               list(list(fields = list("sample_key"), reference = list(resource = "sample", fields = list("sample_key")))))
+  # a key into its own table names no resource
+  smp <- Find(function(r) r$name == "sample", dp$resources)$schema$foreignKeys
+  expect_equal(smp[[1]], list(fields = list("parent_sample_key"), reference = list(fields = list("sample_key"))))
+})
+
+test_that("write_bundle() puts datapackage.json in every zip, reproducibly, and it reads back with its types", {
+  con <- bundle_fixture_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  p <- bundle_plan(rec_a, bundle_cols(con))
+  b <- bundle_build_tables(con, p, "ds_a", bundle_from())
+  out <- withr::local_tempdir()
+  w <- write_bundle(con, rec_a, release_fx, b, p, methods = methods_fx, file.path(out, "a"), relationships = rels_fx)
+  kc <- attr(w, "key_checks")
+  expect_true(all(kc$written[kc$kind == "primaryKey"]))
+  for (i in seq_len(nrow(w))) {
+    stem <- sub("\\.zip$", "", w$file[i])
+    expect_true(paste0(stem, "/datapackage.json") %in% zip::zip_list(w$path[i])$filename, info = w$format[i])
+  }
+  Sys.sleep(1.1)
+  w2 <- write_bundle(con, rec_a, release_fx, b, p, methods = methods_fx, file.path(out, "b"), relationships = rels_fx)
+  expect_identical(w2$sha256, w$sha256)                                 # byte-reproducible with the descriptor
+  x <- withr::local_tempdir()
+  zip::unzip(w$path[1], exdir = x)
+  dir <- file.path(x, "calcofi_ds_a_v2026.11.14_csv")
+  txt <- readLines(file.path(dir, "datapackage.json"))
+  expect_equal(txt[2], '  "$schema": "https://datapackage.org/profiles/2.0/datapackage.json",')
+  dp <- jsonlite::fromJSON(file.path(dir, "datapackage.json"), simplifyVector = FALSE)
+  obs <- Find(function(r) r$name == "obs", dp$resources)
+  expect_equal(obs$bytes, file.size(file.path(dir, "obs.csv")))
+  expect_equal(obs$hash, paste0("sha256:", digest::digest(file.path(dir, "obs.csv"), algo = "sha256", file = TRUE)))
+  expect_match(paste(readLines(file.path(dir, "README.md")), collapse = "\n"),
+               "## Open it with its types and units", fixed = TRUE)
+  skip_if_not_installed("frictionless")
+  pkg <- suppressMessages(frictionless::read_package(file.path(dir, "datapackage.json")))
+  o <- suppressMessages(frictionless::read_resource(pkg, "obs"))
+  expect_true(is.numeric(o$measurement_value)); expect_s3_class(o$datetime, "POSIXct")
+  expect_equal(format(o$datetime[3], "%Y-%m-%d %H:%M:%S", tz = "UTC"), "2020-01-02 03:04:05")
+})
+
+test_that("write_bundle() carries METHODS.md, and stops without it", {
+  con <- bundle_fixture_con(); on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  p <- bundle_plan(rec_a, bundle_cols(con))
+  b <- bundle_build_tables(con, p, "ds_a", bundle_from())
+  expect_error(write_bundle(con, rec_a, release_fx, b, p, withr::local_tempdir()),
+               "ds_a: no METHODS.md text")
+  expect_error(write_bundle(con, rec_a, release_fx, b, p, withr::local_tempdir(), methods = "  \n"),
+               "never published without its methods")
+  w <- write_bundle(con, rec_a, release_fx, b, p, withr::local_tempdir(), methods = methods_fx)
+  x <- withr::local_tempdir()
+  for (z in w$path[w$written]) zip::unzip(z, exdir = x)
+  for (f in w$format[w$written]) {
+    dir <- file.path(x, paste0("calcofi_ds_a_v2026.11.14_", f))
+    expect_identical(readLines(file.path(dir, "METHODS.md")), strsplit(methods_fx, "\n")[[1]], info = f)
+    dp <- jsonlite::fromJSON(file.path(dir, "datapackage.json"), simplifyVector = FALSE)
+    nm <- vapply(dp$resources, `[[`, "", "name")
+    # the tables first, then the two documents as non-table resources with their bytes and hash
+    expect_equal(tail(nm, 2), c("readme", "methods"), info = f)
+    m <- dp$resources[[length(nm)]]
+    expect_null(m$type); expect_equal(m$path, "METHODS.md"); expect_equal(m$mediatype, "text/markdown")
+    expect_equal(m$bytes, file.size(file.path(dir, "METHODS.md")))
+    expect_equal(m$hash, paste0("sha256:", digest::digest(file.path(dir, "METHODS.md"), algo = "sha256", file = TRUE)))
+    rd <- paste(readLines(file.path(dir, "README.md")), collapse = "\n")
+    expect_match(rd, "| `METHODS.md` |", fixed = TRUE, info = f)
+    expect_match(rd, "- **Methods:**", fixed = TRUE, info = f)
+  }
 })
