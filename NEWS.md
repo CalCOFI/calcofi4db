@@ -1,3 +1,11 @@
+# calcofi4db (development version)
+
+- **`append_obs_attribute()` refuses a fractional `count` instead of rounding it.** The column is
+  `INTEGER`, and DuckDB rounded on insert without a word: the phyllosoma source's tow 679 gives
+  stages 1 and 2 as 6.55 and 1.09 (a subsample count scaled to the whole sample) and they were
+  published as 7 and 1 (download audit, 2026-12-16). The column type is unchanged; a scaled,
+  fractional count goes in `bin_value` with `count` NULL, as a measured quantity on an attribute
+  row already does.
 # calcofi4db 4.46.0
 
 - **Every download bundle is a Frictionless Data Package (v2).** `write_bundle()` writes

@@ -47,6 +47,34 @@ test_that("obs_attribute stage bins sum to the abundance headline; length bins a
   expect_equal(lab, "preflexion")
 })
 
+# regression (download audit 2026-12-16, phyllosoma tow 679): an INTEGER `count`
+# rounded the provider's scaled stage counts 6.55 and 1.09 to 7 and 1 on insert,
+# silently. A fractional count is now refused; a whole one (3, or 3.0) is kept, and
+# the scaled value travels in bin_value with count NULL.
+test_that("append_obs_attribute refuses a fractional count instead of rounding it", {
+  con <- get_duckdb_con(":memory:")
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+
+  expect_error(append_obs_attribute(con, "
+    SELECT * FROM (VALUES
+      ('aa', 'aa:tow:1', 'worms:1', 'phyllosoma', 'stage', 1.0, NULL, 6.55, NULL))"),
+    "fractional `count`")
+  expect_equal(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM obs_attribute")$n, 0)
+
+  append_obs_attribute(con, "
+    SELECT * FROM (VALUES
+      ('aa', 'aa:tow:2', 'worms:1', 'phyllosoma', 'stage', 1.0, NULL, 3.0, NULL),
+      ('aa', 'aa:tow:1', 'worms:1', 'phyllosoma', 'stage_count_scaled', 6.55, '1', NULL, NULL))")
+  d <- DBI::dbGetQuery(con,
+    "SELECT measurement_type, bin_value, count FROM obs_attribute ORDER BY measurement_type")
+  expect_equal(d$count, c(3L, NA))
+  expect_equal(d$bin_value, c(1, 6.55))
+  ty <- DBI::dbGetQuery(con, "
+    SELECT data_type FROM information_schema.columns
+    WHERE table_name = 'obs_attribute' AND column_name = 'count'")$data_type
+  expect_equal(ty, "INTEGER")
+})
+
 # NaN is not NULL — it survives IS NOT NULL, reaches the release, and yields no
 # hex_id while still looking like a position. Releasing ungridded observations
 # is what first exposed 9,030 such rows; before that the `grid_key IS NOT NULL`

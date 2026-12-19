@@ -264,7 +264,9 @@ append_obs <- function(con, select_sql, obs_tbl = "obs", res_max = CC_H3_RES_MAX
 #' behavior. `select_sql` must yield `dataset_key`, `sample_key`, `taxon_key`,
 #' `life_stage`, `measurement_type` (the attribute, e.g. `body_length`/`stage`/
 #' `behavior`), `bin_value` (numeric bin / stage no.), `bin_label` (category
-#' label), `count`, `measurement_qual` by name.
+#' label), `count`, `measurement_qual` by name. `count` is an `INTEGER` of
+#' individuals: a fractional value is refused (DuckDB would round it on insert);
+#' a provider's scaled, fractional count goes in `bin_value` with `count` NULL.
 #' @inheritParams append_obs
 #' @param tbl target table (default `"obs_attribute"`)
 #' @return (invisibly) the total row count of `tbl` after the append
@@ -272,6 +274,20 @@ append_obs <- function(con, select_sql, obs_tbl = "obs", res_max = CC_H3_RES_MAX
 #' @concept model
 append_obs_attribute <- function(con, select_sql, tbl = "obs_attribute") {
   .ensure_obs_attribute_schema(con, tbl)
+  # `count` is INTEGER, and DuckDB rounds a fractional value on insert without a
+  # word (phyllosoma tow 679's scaled stage counts 6.55 and 1.09 were published as
+  # 7 and 1; download audit 2026-12-16). Refuse instead: a provider's scaled,
+  # fractional count travels in `bin_value` with `count` NULL, the way a measured
+  # quantity on an attribute row does (sighting_angle, perp_distance).
+  n_frac <- DBI::dbGetQuery(con, glue::glue(
+    "SELECT COUNT(*) AS n FROM ( {select_sql} ) AS src(dataset_key, sample_key, taxon_key,
+       life_stage, measurement_type, bin_value, bin_label, count, measurement_qual)
+     WHERE count IS NOT NULL AND CAST(count AS DOUBLE) <> round(CAST(count AS DOUBLE))"))$n
+  if (n_frac > 0)
+    stop(glue::glue(
+      "append_obs_attribute(): {n_frac} row(s) carry a fractional `count`, which the ",
+      "INTEGER column would round. Put a scaled count in `bin_value` (count NULL) ",
+      "under a measurement_type that says so."), call. = FALSE)
   off <- DBI::dbGetQuery(
     con, glue::glue("SELECT COALESCE(MAX(obs_attribute_id), 0) AS m FROM {tbl}"))$m
   DBI::dbExecute(con, glue::glue(
