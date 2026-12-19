@@ -1,4 +1,22 @@
-# calcofi4db (development version)
+# calcofi4db 4.47.0
+
+- **A bundle's `obs` carries the standard counts again** (download audit 2026-12-16, finding 40).
+  The catalog's `obs` view projects only the columns every observation shares, so the bundle,
+  which reads that view, never carried `obs_bio`'s own columns. `bundle_build_tables(borrow = )`
+  joins named columns back from other release tables by a unique key, each only where one of the
+  dataset's rows fills it (a repeated key stops the build); `bundle_obs_borrow()` and
+  `BUNDLE_OBS_BORROW` name them for `obs`: `density_per_10m2`, `density_per_1000m3`,
+  `std_haul_factor`, `prop_sorted`, `volume_sampled_m3`, `tow_type`. `bundle_borrow_meta()`
+  describes them in `columns.csv` / `datapackage.json` from their `obs_bio` metadata.
+- **`data_stage` beside `sample_key`** (finding 18): a table whose rows sit on staged events
+  (the sample's `data_stage`, else its root event's) gains `data_stage`, so a preliminary CTD
+  value says so in `obs.csv`. Added only where a row has a stage.
+- **`source_label` beside `taxon_key`** (findings 37 and 46): the provider's own name from the
+  bundle's `dataset_taxon` (`ds_common_name`, else `ds_scientific_name`; several joined by `; `,
+  never fanning rows out). A class the provider counts that is not a taxon (bacteria,
+  picoeukaryotes, eggs, nauplii) is named there; it never goes into `common_name`.
+- These ride in zip format 2 (`CC_PUBLISH_FORMAT`), which no published zip carries yet.
+
 
 - **`append_obs_attribute()` refuses a fractional `count` instead of rounding it.** The column is
   `INTEGER`, and DuckDB rounded on insert without a word: the phyllosoma source's tow 679 gives
@@ -6,6 +24,7 @@
   published as 7 and 1 (download audit, 2026-12-16). The column type is unchanged; a scaled,
   fractional count goes in `bin_value` with `count` NULL, as a measured quantity on an attribute
   row already does.
+
 # calcofi4db 4.46.0
 
 - **Every download bundle is a Frictionless Data Package (v2).** `write_bundle()` writes
