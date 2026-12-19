@@ -4,7 +4,7 @@
 \alias{read_csv_metadata}
 \title{Read CSV Files and Extract Metadata}
 \usage{
-read_csv_metadata(dir_csv, dir_ingest, create_dirs = TRUE)
+read_csv_metadata(dir_csv, dir_ingest, create_dirs = TRUE, guess_max = Inf)
 }
 \arguments{
 \item{dir_csv}{Directory containing CSV files}
@@ -12,6 +12,13 @@ read_csv_metadata(dir_csv, dir_ingest, create_dirs = TRUE)
 \item{dir_ingest}{Directory to store metadata files}
 
 \item{create_dirs}{Whether to create directories if they don't exist}
+
+\item{guess_max}{rows readr reads to guess each column's type. The default, \code{Inf}, guesses
+from the whole file: with readr's own default (1,000 rows) a column blank until late in the
+file is read as logical and every value after the guess is lost. The CalCOFI bottle file
+(895,371 rows) lost pH1, pH2, DIC2, TA2 and the DIC comments, blank until row 797,208, this
+way until calcofi4db 4.45.0. A value that still does not parse as the guessed type stops the
+read, naming the file, column and row, rather than turning into NA.}
 }
 \value{
 A list with two data frames: tables and fields metadata

@@ -1,3 +1,21 @@
+# calcofi4db 4.45.0
+
+- **`read_csv_files()` / `read_csv_metadata()` guess each column's type from the whole file**
+  (new argument `guess_max = Inf`). readr guessed from the first 1,000 rows, so a column blank
+  until late in a file was read as logical and every later value was lost: in the CalCOFI
+  bottle file (895,371 rows) pH1 (84 values), pH2 (10), DIC2 (224), TA2 (234) and the DIC
+  quality comment (55), all blank until row 797,208 (Betty Huang's download audit, 2026-12-16).
+  A value that still does not parse as its column's type now stops the read, naming the file,
+  row and column, instead of turning into NA. Measured on every file the two callers read
+  (bottle: 2 files; ichthyo: 17): only those five bottle columns change.
+- **`pair_duplicate_samples()`** pairs each duplicate sample with the nearest primary on the
+  same group (cast) within `max_dz` metres (ties: the same depth, then the shallower), and
+  **`average_duplicate_values()`** averages each pair per measurement type where
+  `|duplicate - primary|` is at or within that type's limit, the `prob` quantile of the
+  unflagged pairs' differences. A pair with a member the quality predicate rejects is never
+  averaged and never sets the limit; a type only one member has is neither averaged nor
+  filled. Written for the bottle database's RecInd 6 (Rasmus Swalethorp, 2026-12-09/10).
+
 # calcofi4db 4.44.2
 
 - **`zenodo_doi_for_tag()` asks Zenodo for the version by name.** Its fallback listed every
