@@ -567,8 +567,9 @@ bundle_license <- function(record, licenses_dir = system.file("licenses", packag
 #' @param record one dataset record from `datasets.json`
 #' @param release a list: `version`, `release_date`, `citation`, `doi`, `concept_doi`
 #'   (from the release's `catalog.json`)
-#' @return A list: `md` (the `CITATION.md` text), `bib` (the `CITATION.bib` text) and
-#'   `has_provider_citation` (logical).
+#' @return A list: `md` (the `CITATION.md` text), `bib` (the `CITATION.bib` text),
+#'   `has_provider_citation` (logical), and the plain citation strings `dataset_text` (`""`
+#'   when the provider gave none) and `release_text`, which [bundle_datapackage()] carries.
 #' @export
 #' @concept bundle
 bundle_citation <- function(record, release) {
@@ -622,7 +623,8 @@ bundle_citation <- function(record, release) {
     sprintf("%% %s: the provider has not supplied a citation for this dataset; cite the release.", key)
   list(md = paste(md, collapse = "\n"),
        bib = paste(c(ds_bib, "", rel_bib, ""), collapse = "\n"),
-       has_provider_citation = nzchar(cit))
+       has_provider_citation = nzchar(cit),
+       dataset_text = cit, release_text = rcit)
 }
 
 #' The column dictionary of a dataset's bundle
@@ -654,6 +656,55 @@ bundle_columns <- function(con, tables, meta_columns = list(), prefix = "bundle_
                description = desc, stringsAsFactors = FALSE)
   })
   do.call(rbind, rows)
+}
+
+# one line on what a table holds: this package's label, else the release's own description
+.bundle_table_label <- function(tb, meta_tables = list()) {
+  l <- .BUNDLE_TABLE_LABELS[tb]
+  if (!is.na(l)) return(unname(l))
+  .first_sentence(meta_tables[[tb]][["description_md"]]) %||% ""
+}
+
+# the README's "Open it with its types and units" section, per format
+.bundle_readme_open <- function(format, first) {
+  c("## Open it with its types and units", "",
+    "`datapackage.json` describes every table as a Frictionless Data Package",
+    "(https://datapackage.org): each column's type, its units (the `unit` property) and its",
+    "meaning, the keys that join the tables, and the licence and citation.", "",
+    switch(format,
+      csv = c(
+        "In R (`install.packages(\"frictionless\")`):", "",
+        "```r",
+        "pkg <- frictionless::read_package(\"datapackage.json\")",
+        sprintf("%s <- frictionless::read_resource(pkg, \"%s\")", first, first),
+        "```", "",
+        "In Python (`pip install frictionless[pandas]`):", "",
+        "```python",
+        "from frictionless import Package",
+        sprintf("%s = Package(\"datapackage.json\").get_resource(\"%s\").to_pandas()", first, first),
+        "```"),
+      xlsx = c(
+        "Each table is a resource naming its sheet (`dialect.sheetName`). In Python",
+        "(`pip install frictionless[excel,pandas]`; the `frictionless` R package reads CSV",
+        "tables only, so in R use the CSV download):", "",
+        "```python",
+        "from frictionless import Package",
+        sprintf("%s = Package(\"datapackage.json\").get_resource(\"%s\").to_pandas()", first, first),
+        "```"),
+      parquet = c(
+        "A Parquet file carries its own column types; `datapackage.json` adds the units and",
+        "descriptions. In R (the `frictionless` R package reads CSV tables only; use the CSV",
+        "download for it):", "",
+        "```r",
+        sprintf("%s <- arrow::read_parquet(\"%s.parquet\")", first, first),
+        "pkg <- jsonlite::fromJSON(\"datapackage.json\", simplifyVector = FALSE)",
+        "```", "",
+        "In Python (`pip install frictionless[parquet]` reads and checks them in one call):", "",
+        "```python",
+        "from frictionless import Package",
+        sprintf("rows = Package(\"datapackage.json\").get_resource(\"%s\").read_rows()", first),
+        "```")),
+    "")
 }
 
 #' The README of a dataset's bundle
@@ -692,11 +743,7 @@ bundle_readme <- function(record, release, format, tables, plan, decision, licen
   people <- unique(people[nzchar(people)])
   ext  <- c(csv = ".csv", xlsx = "", parquet = ".parquet")[[format]]
   what <- c(csv = "CSV tables", xlsx = "an Excel workbook", parquet = "Parquet tables")[[format]]
-  label <- function(tb) {
-    l <- .BUNDLE_TABLE_LABELS[tb]
-    if (!is.na(l)) return(unname(l))
-    .first_sentence(meta_tables[[tb]][["description_md"]]) %||% ""
-  }
+  label <- function(tb) .bundle_table_label(tb, meta_tables)
   desc <- trimws(.s(record[["description_md"]]))
 
   files <- if (format == "xlsx") c(
@@ -707,6 +754,8 @@ bundle_readme <- function(record, release, format, tables, plan, decision, licen
     "| file | what it holds | rows |", "|---|---|---:|",
     sprintf("| `%s%s` | %s | %s |", tables$table, ext, vapply(tables$table, label, ""), fmt_n(tables$rows)))
   files <- c(files,
+    "| `METHODS.md` | how the data were collected and processed, what was checked, who to ask | |",
+    "| `datapackage.json` | the same, machine-readable: a Frictionless Data Package (types, units, keys, licence) | |",
     "| `columns.csv` | every column of every table: its type, units and meaning | |",
     "| `CITATION.md`, `CITATION.bib` | how to cite the dataset and the release | |",
     "| `LICENSE.txt` | the terms these data may be reused under | |")
@@ -751,6 +800,7 @@ bundle_readme <- function(record, release, format, tables, plan, decision, licen
                                             if (nzchar(.s(prov[["url"]]))) sprintf(" (%s)", .s(prov[["url"]])) else ""),
     if (length(people)) sprintf("- **People:** %s", paste(people, collapse = "; ")),
     sprintf("- **Dataset page:** %s%s/", CC_DATASET_PAGE_BASE, key),
+    "- **Methods:** how these data were collected and processed is in `METHODS.md`.",
     sprintf("- **Licence:** %s", lic_line),
     sprintf("- **How to cite:** see `CITATION.md`%s.",
             if (has_citation) "" else " (the provider has not supplied a dataset citation; cite the release)"),
@@ -758,6 +808,7 @@ bundle_readme <- function(record, release, format, tables, plan, decision, licen
     "## What is in this download", "",
     files, "",
     how_read, "",
+    .bundle_readme_open(format, present[1]),
     "## Start here", "",
     if ("obs" %in% present) c(
       "`obs` is the data: one measured value per row, with what was measured (`measurement_type`,",
@@ -862,8 +913,9 @@ bundle_zip <- function(root, files, zip_path, stamp, compression_level = 6L) {
 #' Write a dataset's bundle zips
 #'
 #' For each format [bundle_format_decision()] offers, a folder named like the zip
-#' ([bundle_file_name()] without `.zip`) holding the tables and `README.md`,
-#' `CITATION.md`, `CITATION.bib`, `LICENSE.txt` and `columns.csv`, zipped with
+#' ([bundle_file_name()] without `.zip`) holding the tables and `README.md`, `METHODS.md`,
+#' `CITATION.md`, `CITATION.bib`, `LICENSE.txt`, `datapackage.json` (a Frictionless Data
+#' Package v2 descriptor, [bundle_datapackage()]) and `columns.csv`, zipped with
 #' [bundle_zip()] (fixed order and timestamps, so unchanged content gives the same sha256)
 #' and then removed. CSV and Parquet come straight from the tables in `con`
 #' (`COPY … TO`); the Parquet uses the release's pinned writer settings on one thread; the
@@ -884,8 +936,14 @@ bundle_zip <- function(root, files, zip_path, stamp, compression_level = 6L) {
 #' @param max_bytes the largest zip allowed
 #' @param prefix the prefix [bundle_build_tables()] used
 #' @param licenses_dir passed to [bundle_license()]
+#' @param relationships the release's `relationships.json` as a list (`primary_keys`,
+#'   `foreign_keys`), or NULL: the keys [bundle_key_checks()] verifies on the bundle's rows
+#'   become the descriptor's `primaryKey` / `foreignKeys`
+#' @param methods the dataset's `METHODS.md` text ([read_dataset_methods()]); required, a
+#'   bundle without it stops
 #' @return A data frame, one row per [bundle_formats()]: `format`, `written`, `file`,
-#'   `path`, `bytes`, `sha256`, `excel_openable`, `reason`, `note`.
+#'   `path`, `bytes`, `sha256`, `excel_openable`, `reason`, `note`; attribute `key_checks`
+#'   is the [bundle_key_checks()] table (which keys were written, which dropped and why).
 #' @export
 #' @concept bundle
 #' @importFrom writexl write_xlsx
@@ -894,9 +952,13 @@ write_bundle <- function(con, record, release, tables, plan, out_dir,
                          meta_columns = list(), meta_tables = list(),
                          xlsx_max_rows = BUNDLE_XLSX_MAX_ROWS, max_bytes = BUNDLE_MAX_ZIP_BYTES,
                          prefix = "bundle_",
-                         licenses_dir = system.file("licenses", package = "calcofi4db")) {
+                         licenses_dir = system.file("licenses", package = "calcofi4db"),
+                         relationships = NULL, methods = NULL) {
   key <- .s(record[["dataset_key"]]); v <- .s(release[["version"]])
   stopifnot(nzchar(key), nzchar(v), nrow(tables) > 0)
+  if (is.null(methods) || !nzchar(trimws(paste(methods, collapse = "\n"))))
+    stop(key, ": no METHODS.md text (write_bundle(methods = read_dataset_methods(...))); ",
+         "a download is never published without its methods", call. = FALSE)
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   out_dir <- normalizePath(out_dir)
   stamp <- .bundle_stamp(release[["release_date"]])
@@ -904,7 +966,8 @@ write_bundle <- function(con, record, release, tables, plan, out_dir,
   lic  <- bundle_license(record, licenses_dir)
   cit  <- bundle_citation(record, release)
   cols <- bundle_columns(con, tables$table, meta_columns, prefix)
-  docs <- c("README.md", "CITATION.md", "CITATION.bib", "LICENSE.txt", "columns.csv")
+  keys <- bundle_key_checks(con, tables$table, relationships, prefix)
+  docs <- c("README.md", "METHODS.md", "CITATION.md", "CITATION.bib", "LICENSE.txt")
 
   res <- lapply(seq_len(nrow(decision)), function(i) {
     f <- decision$format[i]
@@ -920,6 +983,7 @@ write_bundle <- function(con, record, release, tables, plan, out_dir,
     readme <- bundle_readme(record, release, f, tables, plan, decision, lic,
                             has_citation = cit$has_provider_citation, meta_tables = meta_tables)
     .write_text(readme, file.path(dir, "README.md"))
+    .write_text(paste(methods, collapse = "\n"), file.path(dir, "METHODS.md"))
     .write_text(cit$md, file.path(dir, "CITATION.md"))
     .write_text(cit$bib, file.path(dir, "CITATION.bib"))
     .write_text(lic$text, file.path(dir, "LICENSE.txt"))
@@ -927,8 +991,11 @@ write_bundle <- function(con, record, release, tables, plan, out_dir,
     data_files <- switch(f,
       csv = vapply(tables$table, function(tb) {
         p <- file.path(dir, paste0(tb, ".csv"))
-        DBI::dbExecute(con, sprintf("COPY (SELECT * FROM %s) TO %s (FORMAT CSV, HEADER, NULLSTR '')",
-                                    .q(paste0(prefix, tb)), .lit(p)))
+        # a column is selected as itself unless DuckDB's own text would match no strptime
+        # pattern (a sub-second or zoned timestamp): the descriptor reads the same answer
+        sel <- paste(.bundle_csv_columns(con, tb, prefix)$expr, collapse = ", ")
+        DBI::dbExecute(con, sprintf("COPY (SELECT %s FROM %s) TO %s (FORMAT CSV, HEADER, NULLSTR '')",
+                                    sel, .q(paste0(prefix, tb)), .lit(p)))
         basename(p) }, ""),
       parquet = {
         th <- DBI::dbGetQuery(con, "SELECT current_setting('threads') AS t")$t
@@ -953,8 +1020,26 @@ write_bundle <- function(con, record, release, tables, plan, out_dir,
         .xlsx_fix_time(p, stamp)
         basename(p)
       })
+    # datapackage.json: sizes and sha256 of the data files as written, keys verified on the rows
+    fpath <- file.path(dir, data_files)
+    files <- data.frame(table = tables$table,
+                        path = if (f == "xlsx") rep(unname(data_files), nrow(tables)) else unname(data_files),
+                        stringsAsFactors = FALSE)
+    files$bytes  <- file.size(file.path(dir, files$path))
+    files$sha256 <- vapply(file.path(dir, files$path), digest::digest, "", algo = "sha256", file = TRUE)
+    # the two documents a person reads first, listed as (non-table) resources of the package
+    doc_files <- data.frame(name = c("readme", "methods"), path = c("README.md", "METHODS.md"),
+                            description = c("What this download holds and how to open it.",
+                                            "How the data were collected and processed (written with the provider)."),
+                            stringsAsFactors = FALSE)
+    doc_files$bytes  <- file.size(file.path(dir, doc_files$path))
+    doc_files$sha256 <- vapply(file.path(dir, doc_files$path), digest::digest, "", algo = "sha256", file = TRUE)
+    dp <- bundle_datapackage(con, record, release, f, tables, cols, lic, cit, files,
+                             key_checks = keys, meta_tables = meta_tables, prefix = prefix,
+                             documents = doc_files)
+    .write_text(.datapackage_json(dp), file.path(dir, "datapackage.json"))
     zip_path <- file.path(out_dir, bundle_file_name(key, v, f))
-    bundle_zip(out_dir, file.path(stem, c(docs[docs != "columns.csv"], unname(data_files), "columns.csv")),
+    bundle_zip(out_dir, file.path(stem, c(docs, "datapackage.json", unname(data_files), "columns.csv")),
                zip_path, stamp)
     bytes <- file.size(zip_path)
     if (bytes > max_bytes)
@@ -965,7 +1050,9 @@ write_bundle <- function(con, record, release, tables, plan, out_dir,
     row$sha256 <- digest::digest(zip_path, algo = "sha256", file = TRUE)
     row
   })
-  do.call(rbind, res)
+  out <- do.call(rbind, res)
+  attr(out, "key_checks") <- keys
+  out
 }
 
 # manifest -----------------------------------------------------------------------------
@@ -1031,6 +1118,7 @@ bundle_manifest_entry <- function(record, version, release_date, checked_version
                 path = publish_object_path("zip", key, ch, w$file),
                 url = sprintf("%s/%s/%s/%s", sub("/+$", "", base_url), key, substr(ch, 1, 24), w$file),
                 bytes = as.numeric(w$bytes), sha256 = w$sha256, media_type = "application/zip",
+                conforms_to = CC_DATAPACKAGE_PROFILE,
                 excel_openable = isTRUE(w$excel_openable), rows = rows)
       if (nzchar(.s(w$note))) e$note <- w$note
       e

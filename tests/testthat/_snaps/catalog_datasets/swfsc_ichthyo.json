@@ -96,7 +96,8 @@
       "calcofi_org": "https://calcofi.org/data/marine-ecosystem-data/fish-eggs-larvae/",
       "data_source": null,
       "workflow": "https://calcofi.io/workflows/ingest_swfsc_ichthyo.html",
-      "page": "https://calcofi.io/datasets/swfsc_ichthyo/"
+      "page": "https://calcofi.io/datasets/swfsc_ichthyo/",
+      "methods": null
     },
     "coverage": {
       "realm": "bio",

@@ -752,6 +752,10 @@
             "null"
           ]
         },
+        "conforms_to": {
+          "type": "string",
+          "description": "A `bundle` zip that is a Frictionless Data Package: the profile its datapackage.json follows (https://datapackage.org/profiles/2.0/datapackage.json). Absent on a zip that predates it."
+        },
         "legacy": {
           "type": "boolean"
         },
@@ -957,6 +961,9 @@
             },
             "page": {
               "$ref": "#/definitions/url"
+            },
+            "methods": {
+              "$ref": "#/definitions/nullable_string"
             }
           }
         },
