@@ -534,3 +534,11 @@ test_that("render_release_notes() gains a How to cite section: the release, then
                                         license = "CC-BY-4.0", stringsAsFactors = FALSE))
   expect_match(render_release_notes("v2026.08.14", md, cat_, meta_df), "- `calcofi_dic` — K \\(2025\\)\\. D\\. · CC-BY-4\\.0")
 })
+
+# the record said "sixteen" datasets until v2026.12.19, when 21 shipped: a typed count goes stale
+test_that("the citation files state no number of datasets", {
+  df <- data.frame(pi_names = "A. Person")
+  txt <- c(zenodo_metadata(df)$description, citation_cff("v2026.12.22", "2026-12-22")$abstract)
+  expect_match(txt, "atasets of the CalCOFI program", all = TRUE)
+  expect_no_match(txt, "([0-9]+|teen|twenty)[a-z -]* datasets", ignore.case = TRUE)
+})

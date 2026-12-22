@@ -9,6 +9,8 @@
   failed one retried once. `upload_release_objects()` uses it (`workers = 8`).
 - **New `publish_release_shared()`**: writes the STAC catalog, `versions.json` and `RELEASES.md`, so a release
   can be built once, tested where it sits, and change shared files only after it is promoted.
+- **`zenodo_metadata()` and `citation_cff()` no longer state a number of datasets**; the text said "sixteen"
+  while 22 shipped. Cetacean surveys, environmental DNA and dissolved iron are now named.
 
 # calcofi4db 4.48.2
 
