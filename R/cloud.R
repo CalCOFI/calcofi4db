@@ -187,6 +187,10 @@ copy_gcs_file <- function(src, dst) {
 }
 
 
+# DuckDB's spill directory, at any depth of a mirrored folder (gcloud's --exclude: a Python regex
+# matched from the start of the path relative to the source)
+GCS_SPILL_RX <- "^(.*/)?[.]tmp/.*$"
+
 #' Sync local files to GCS, skipping unchanged files
 #'
 #' Compares local files against GCS using checksums (CRC32C > MD5 > size).
@@ -342,6 +346,9 @@ sync_to_gcs <- function(
     gcloud <- find_gcloud()
     args <- c("storage", "rsync", "-r")
     if (isTRUE(delete_stale)) args <- c(args, "--delete-unmatched-destination-objects")
+    # never mirror DuckDB's spill: a killed render leaves `.tmp/` beside the parquet, and
+    # 44 GB of one (calcofi_ctd-cast, 2026-11-13) sat in the public bucket for five weeks
+    args <- c(args, "--exclude", shQuote(GCS_SPILL_RX))
     for (pat in exclude %||% character())
       args <- c(args, "--exclude", utils::glob2rx(pat))
     # the sidecars mirror to this same prefix but are NOT under local_dir, so an

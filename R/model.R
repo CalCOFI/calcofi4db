@@ -786,6 +786,9 @@ core_relationships <- function(tables) {
     # tells the two nets of a bongo pair, and two tows of one type at one station
     # occupation, apart; the SIO PIC "Parent Net Event" crosswalk joins on it.
     ichthyo_net        = "sample_key",
+    # calcofi_2022-edna's own table (download audit 2026-12-16, finding 31): the provider's
+    # NCBI BioSample accession per sequencing library, verbatim from the GBIF Darwin Core Archive
+    edna_library       = "library_id",
     # the release-built tables (release_database.qmd), so every released table
     # declares a key and check_release_relationships() can measure it. Every
     # candidate below was measured unique on v2026.09.06 (2026-09-08); a
@@ -825,6 +828,7 @@ core_relationships <- function(tables) {
     list(table = "fish",               column = "sample_key",        ref_table = "sample",           ref_column = "sample_key"),
     list(table = "fish",               column = "taxon_key",         ref_table = "taxon",            ref_column = "taxon_key"),
     list(table = "ichthyo_net",        column = "sample_key",        ref_table = "sample",           ref_column = "sample_key"),
+    list(table = "edna_library",       column = "sample_key",        ref_table = "sample",           ref_column = "sample_key"),
     list(table = "isopycnal",          column = "sample_key",        ref_table = "sample",           ref_column = "sample_key"),
     list(table = "isopycnal",          column = "measurement_type",  ref_table = "measurement_type", ref_column = "measurement_type"),
     list(table = "isopycnal",          column = "cruise_key",        ref_table = "cruise",           ref_column = "cruise_key"),

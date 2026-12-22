@@ -496,6 +496,56 @@ derive_cruise_key_on_casts <- function(
     ship_renames_csv = ship_renames_csv,
     fetch_ices       = fetch_ices)
 
+  # step 2b: a manual override that names a ship the reference lacks ----
+  # (download audit 2026-12) ship_renames.csv can accept a source code as a new
+  # ship ("33DP ... code matches NODC, so new"; "31AR ... the first of which is
+  # valid, so keeping"), but match_ships() only links an override to a ship
+  # already in `ship`, and ensure_interim_ships() only handles "unmatched" codes.
+  # So an accepted code got no ship row: its casts had no ship_key and so no
+  # cruise_key -- 34 David Phillip Dolphin casts (1973-05) and 4 Argo casts
+  # (1962-01) in calcofi_bottle. Add the ship the override names, with the code
+  # and name the override itself gives; nothing else is inferred.
+  # Only where the override keeps the source's own code (33DP -> 33DP): an
+  # override that re-codes to a ship the reference lacks (WESTWIND 32WC -> 31WE)
+  # is a CalCOFI guess, not the provider's, so its rows stay NULL.
+  vouched <- ship_matches |>
+    dplyr::filter(match_type == "manual_override", is.na(matched_ship_key),
+                  ship_code == matched_ship_nodc) |>
+    dplyr::distinct(matched_ship_nodc, matched_ship_name)
+  if (nrow(vouched) > 0) {
+    stopifnot(
+      "an override's new ship code must be a 4-character NODC code" =
+        all(grepl("^[0-9]{2}[A-Z0-9]{2}$", vouched$matched_ship_nodc)),
+      "an override must name the new ship" =
+        !anyNA(vouched$matched_ship_name) && all(nzchar(vouched$matched_ship_name)),
+      "one override code per new ship" =
+        !anyDuplicated(vouched$matched_ship_nodc))
+    ship_keys <- DBI::dbGetQuery(con, "SELECT ship_key FROM ship")$ship_key
+    # the usual ship_key is the NODC's last two characters (31JD -> JD); fall
+    # back to the whole code if that key is taken
+    vouched$ship_key <- ifelse(substr(vouched$matched_ship_nodc, 3, 4) %in% ship_keys,
+                               vouched$matched_ship_nodc,
+                               substr(vouched$matched_ship_nodc, 3, 4))
+    stopifnot("new ship_key must not collide" =
+                !any(vouched$ship_key %in% ship_keys) && !anyDuplicated(vouched$ship_key))
+    for (i in seq_len(nrow(vouched))) {
+      DBI::dbExecute(con, glue::glue(
+        "INSERT INTO ship (ship_key, ship_nodc, ship_name) VALUES (
+           {DBI::dbQuoteString(con, vouched$ship_key[i])},
+           {DBI::dbQuoteString(con, vouched$matched_ship_nodc[i])},
+           {DBI::dbQuoteString(con, vouched$matched_ship_name[i])})"))
+    }
+    ship_matches <- ship_matches |>
+      dplyr::left_join(vouched |> dplyr::select(matched_ship_nodc, new_key = ship_key),
+                       by = "matched_ship_nodc") |>
+      dplyr::mutate(matched_ship_key = dplyr::coalesce(matched_ship_key, new_key)) |>
+      dplyr::select(-new_key)
+    message(glue::glue(
+      "Added {nrow(vouched)} ship(s) named by a ship_renames.csv override but ",
+      "missing from `ship`: ",
+      "{paste(vouched$matched_ship_nodc, vouched$matched_ship_name, collapse = ', ')}"))
+  }
+
   # step 3: add ship_key to the target table ----
   DBI::dbExecute(con, glue::glue(
     "ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS ship_key TEXT"))
