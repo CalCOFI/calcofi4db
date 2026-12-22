@@ -1526,6 +1526,8 @@ write_parquet_outputs <- function(
     if (is_partitioned) {
       cur_hash <- as.list(.partition_content_hashes(
         con, tbl, part_cols[1], exclude_cols))
+      # NA cannot be looked up by name, so the NULL partition goes by its directory's name
+      names(cur_hash)[is.na(names(cur_hash))] <- .HIVE_NULL_PARTITION
       hash_acc[[tbl]] <<- cur_hash
       have_output <- dir.exists(output_path) &&
         length(list.files(output_path, "\\.parquet$", recursive = TRUE)) > 0
@@ -1537,16 +1539,13 @@ write_parquet_outputs <- function(
         if (length(changed) == 0 && length(removed_parts) == 0) {
           skip <- TRUE
         } else if (length(changed) == 0) {
-          # deletions only: drop removed partition dirs, reuse the rest
-          for (pv in removed_parts) {
-            pdir <- file.path(output_path, paste0(part_cols[1], "=", pv))
-            if (dir.exists(pdir)) unlink(pdir, recursive = TRUE)
-          }
+          # deletions only: the removed partition dirs are dropped below, the rest reused
           skip <- TRUE
         } else {
-          vals <- paste0("'", gsub("'", "''", changed), "'", collapse = ", ")
-          write_filter <- glue::glue('"{part_cols[1]}" IN ({vals})')
+          write_filter <- .partition_filter(part_cols[1], changed)
         }
+        # whatever this run does, a partition the data no longer holds must not stay on disk
+        .drop_stale_partitions(output_path, part_cols[1], names(cur_hash))
       }
     } else {
       cur_hash <- .table_content_hash(con, tbl, exclude_cols)
@@ -1613,7 +1612,7 @@ write_parquet_outputs <- function(
         # incremental: drop only the changed/removed partition dirs so the
         # untouched ones are reused as-is, then write just the changed rows
         for (pv in c(removed_parts, changed)) {
-          pdir <- file.path(output_path, paste0(part_cols[1], "=", pv))
+          pdir <- file.path(output_path, .partition_dir(part_cols[1], pv))
           if (dir.exists(pdir)) unlink(pdir, recursive = TRUE)
         }
         where_clause <- paste0(" WHERE ", write_filter)
@@ -3312,4 +3311,37 @@ write_spatial_manifest <- function(parquet_dir, output_dir = parquet_dir) {
     "{format(sum(stats$rows), big.mark = ',')} rows -> {manifest_path}"))
 
   invisible(manifest_path)
+}
+
+# --- partition names -----------------------------------------------------------
+# .partition_content_hashes() names the NULL partition NA (and a manifest read back from JSON
+# named it "NA"), while DuckDB writes it as `col=__HIVE_DEFAULT_PARTITION__`. Until 4.48.2 the
+# writer looked for `col=NA`, so a NULL partition was never removed when its rows gained a value:
+# 7,838 bottle values were staged twice, once under their new cruise (2026-12-22).
+.is_null_partition <- function(v) is.na(v) | v %in% c("NA", .HIVE_NULL_PARTITION)
+
+.partition_dir <- function(col, v)
+  paste0(col, "=", ifelse(.is_null_partition(v), .HIVE_NULL_PARTITION, v))
+
+.partition_filter <- function(col, values) {
+  null <- .is_null_partition(values)
+  vals <- paste0("'", gsub("'", "''", values[!null]), "'", collapse = ", ")
+  paste(c(if (any(!null)) glue::glue('"{col}" IN ({vals})'),
+          if (any(null))  glue::glue('"{col}" IS NULL')), collapse = " OR ")
+}
+
+# remove the partition directories of `path` whose value is not among `values`
+.drop_stale_partitions <- function(path, col, values) {
+  if (length(values) == 0) return(invisible(character()))
+  have  <- list.dirs(path, recursive = FALSE, full.names = FALSE)
+  have  <- have[startsWith(have, paste0(col, "="))]
+  # DuckDB percent-encodes special characters in a directory name
+  known <- vapply(have, utils::URLdecode, "") %in% .partition_dir(col, values)
+  stale <- have[!known]
+  if (length(stale)) {
+    message(glue::glue("  dropping {length(stale)} partition(s) no longer in the data: ",
+                       "{paste(stale, collapse = ', ')}"))
+    unlink(file.path(path, stale), recursive = TRUE)
+  }
+  invisible(stale)
 }

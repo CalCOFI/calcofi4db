@@ -1,3 +1,9 @@
+# calcofi4db 4.48.2
+
+- **`write_parquet_outputs()` removes and rewrites the partition of rows without a value.** It looked for
+  that folder under the wrong name, so rows that gained a cruise stayed in the "no cruise" file as well and
+  were staged twice (7,838 bottle values). Any partition folder the data no longer holds is now removed.
+
 # calcofi4db 4.48.1
 
 - **`match_by_site_datetime()` and `match_nearest_by_depth()` break ties by the lowest reference id.** Two
