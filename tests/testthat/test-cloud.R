@@ -137,3 +137,17 @@ test_that("archive_sources() keeps an unreleased dataset's sources in the privat
   archive_sources(f, "swfsc", "ichthyo", dry_run = TRUE)
   expect_equal(unique(seen), "calcofi-files-public")
 })
+
+test_that("the mirror never uploads DuckDB's .tmp spill, and still uploads the parquet", {
+  hit <- function(x) grepl(GCS_SPILL_RX, x, perl = TRUE)
+  expect_true(all(hit(c(".tmp/duckdb_temp_35037_0_storage_S32K-0.tmp", "obs/.tmp/x.tmp"))))
+  expect_false(any(hit(c("sample.parquet", "obs/cruise_key=2611/data_0.parquet", "a.tmp/x.parquet"))))
+  # the argument reaches gcloud intact through the shell
+  d <- withr::local_tempdir(); writeLines("x", file.path(d, "sample.parquet"))
+  log <- file.path(withr::local_tempdir(), "args"); fake <- file.path(withr::local_tempdir(), "gcloud")
+  writeLines(c("#!/bin/sh", sprintf("printf '%%s\\n' \"$@\" > '%s'", log)), fake); Sys.chmod(fake, "755")
+  local_mocked_bindings(find_gcloud = function(...) fake)
+  sync_to_gcs(d, gcs_prefix = "ingest/x", bucket = "calcofi-db", verbose = FALSE)
+  a <- readLines(log)
+  expect_identical(a[which(a == "--exclude")[1] + 1], GCS_SPILL_RX)
+})

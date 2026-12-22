@@ -10,6 +10,8 @@
   the `ship` reference lacks** (download audit 2026-12). 38 bottle casts gain a `cruise_key`: 34 of
   David Phillip Dolphin (33DP, 1973-05) and 4 of Argo (31AR, 1962-01). An override that re-codes to a
   ship the reference lacks still adds nothing.
+- **`sync_to_gcs()` never uploads a `.tmp/` folder.** A killed render leaves DuckDB's spill files beside
+  the parquet, and the mirror had copied 44 GB of them to the public bucket.
 
 # calcofi4db 4.47.0
 
