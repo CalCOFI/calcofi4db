@@ -110,10 +110,9 @@ release_sort_keys <- function(core_sort = c("grid_key NULLS LAST", "depth_min_m 
 #' @param table table (or view) name.
 #' @param path output file (single) or directory (partitioned).
 #' @param order_by character vector of ORDER BY terms (may carry `NULLS LAST`).
-#' @param partition_by optional partition column (Hive layout, one file per value:
-#'   the write raises DuckDB's `partitioned_write_max_open_files` above the number
-#'   of partition values for its duration, and stops, naming them, if any
-#'   partition directory holds more than one parquet file, 4.38.0).
+#' @param partition_by optional partition column (Hive layout). Each value is
+#'   sorted and written on its own, to one file (4.49.0), and the write stops,
+#'   naming them, if any partition directory holds more than one.
 #' @param writer list of writer options; see [CC_PARQUET_WRITER].
 #' @param strip_provenance drop `_source_*` / `_ingested_at` style columns.
 #' @return Invisibly, a tibble of files written: `rel_path`, `bytes`.
@@ -131,43 +130,45 @@ export_release_parquet <- function(con, table, path, order_by, partition_by = NU
   if (length(miss))
     stop("`", table, "` has no column(s) ", paste(miss, collapse = ", "),
          " named in its sort key", call. = FALSE)
-  qk <- paste0('"', keycols, '"', collapse = ", ")
-  dup <- DBI::dbGetQuery(con, glue::glue(
-    'SELECT COUNT(*) - COUNT(DISTINCT ({qk})) AS n_dup FROM "{table}"'))$n_dup
-  if (dup > 0)
-    stop("`", table, "`: ORDER BY (", paste(keycols, collapse = ", "),
-         ") is not a unique key (", dup, " duplicate rows) — the export would ",
-         "not be deterministic. Add the primary key to release_sort_keys().",
-         call. = FALSE)
+  # one COPY per partition value: only that value's rows are sorted and checked at a time, so a
+  # table far larger than memory needs no spill, and each value gets exactly one file (4.49.0)
+  parts <- list(list(where = "TRUE", path = path))
+  if (!is.null(partition_by)) {
+    if (dir.exists(path)) unlink(path, recursive = TRUE)
+    keep <- setdiff(keep, partition_by)               # the value lives in the path
+    pv <- DBI::dbGetQuery(con, glue::glue(
+      'SELECT DISTINCT "{partition_by}" AS v FROM "{table}" ORDER BY 1 NULLS LAST'))$v
+    parts <- lapply(seq_along(pv), function(i) list(
+      where = .eq_sql(con, partition_by, pv[i]),
+      path  = file.path(path, .hive_dir(partition_by, pv[i]), "data_0.parquet")))
+    n_part <- length(pv)
+  }
+  # the partition column is constant within a file, so it adds nothing to the key or the sort there
+  in_sort  <- !keycols %in% partition_by | length(keycols) == 1
+  qk  <- paste0('"', keycols[in_sort], '"', collapse = ", ")
   sel <- paste0('"', keep, '"', collapse = ", ")
-  ord <- paste(vapply(order_by, function(o) {
+  ord <- paste(vapply(order_by[in_sort], function(o) {
     col <- .order_cols(o); dec <- sub(paste0("^", col), "", o)
     paste0('"', col, '"', dec) }, ""), collapse = ", ")
   opts <- glue::glue(
     "FORMAT PARQUET, COMPRESSION '{writer$compression}', ",
     "ROW_GROUP_SIZE {as.integer(writer$row_group_size)}, ",
     "PARQUET_VERSION '{writer$parquet_version}'")
-  if (!is.null(partition_by)) {
-    if (dir.exists(path)) unlink(path, recursive = TRUE)
-    opts <- glue::glue('{opts}, PARTITION_BY ("{partition_by}"), OVERWRITE_OR_IGNORE')
-    # DuckDB (>= 2.0.0) starts another file for a partition once more than
-    # partitioned_write_max_open_files (default 100) are open; keep every
-    # partition open for the whole write so each gets exactly one file
-    n_part <- DBI::dbGetQuery(con, glue::glue(
-      'SELECT COUNT(DISTINCT "{partition_by}") + MAX(("{partition_by}" IS NULL)::INT) AS n
-       FROM "{table}"'))$n
-    max_open <- DBI::dbGetQuery(con,
-      "SELECT current_setting('partitioned_write_max_open_files') AS v")$v
-    DBI::dbExecute(con, glue::glue(
-      "SET partitioned_write_max_open_files = {as.integer(max(as.numeric(max_open), n_part + 1))}"))
-    on.exit(DBI::dbExecute(con, glue::glue(
-      "SET partitioned_write_max_open_files = {max_open}")), add = TRUE)
-  }
+  dup <- sum(vapply(parts, function(p) as.numeric(DBI::dbGetQuery(con, glue::glue(
+    'SELECT COUNT(*) - COUNT(DISTINCT ({qk})) AS n_dup FROM "{table}" WHERE {p$where}'))$n_dup), 0))
+  if (dup > 0)
+    stop("`", table, "`: ORDER BY (", paste(keycols, collapse = ", "),
+         ") is not a unique key (", dup, " duplicate rows) — the export would ",
+         "not be deterministic. Add the primary key to release_sort_keys().",
+         call. = FALSE)
   threads <- DBI::dbGetQuery(con, "SELECT current_setting('threads') AS t")$t
   DBI::dbExecute(con, "SET threads TO 1")
   on.exit(DBI::dbExecute(con, glue::glue("SET threads TO {threads}")), add = TRUE)
-  DBI::dbExecute(con, glue::glue(
-    'COPY (SELECT {sel} FROM "{table}" ORDER BY {ord}) TO \'{path}\' ({opts})'))
+  for (p in parts) {
+    dir.create(dirname(p$path), recursive = TRUE, showWarnings = FALSE)
+    DBI::dbExecute(con, glue::glue(
+      'COPY (SELECT {sel} FROM "{table}" WHERE {p$where} ORDER BY {ord}) TO \'{p$path}\' ({opts})'))
+  }
   files <- if (is.null(partition_by)) path else
     list.files(path, pattern = "[.]parquet$", recursive = TRUE, full.names = TRUE)
   base <- if (is.null(partition_by)) dirname(path) else dirname(path)
@@ -481,6 +482,73 @@ build_release_catalog <- function(version, tables_df, plan, layout = "compat",
   out
 }
 
+#' Copy many objects to GCS, several at a time, and check that each arrived
+#'
+#' One `gcloud storage cp` per pair, `workers` of them at once: a release's
+#' ~1,100 copies took about an hour one after another. The destinations are then
+#' listed; one that is missing, or whose size is not `bytes`, is copied once
+#' more, and the function stops, naming them, if any is still wrong.
+#'
+#' @param from source paths (local or `gs://`).
+#' @param to `gs://` destinations, one per source.
+#' @param bytes expected size of each destination, or NULL to check presence only.
+#' @param workers copies running at once.
+#' @param dry_run print what would be copied, touch nothing.
+#' @param copy,sizes the copy and the listing, replaceable in tests: `copy(from,
+#'   to, workers)`, and `sizes(to)` returning each destination's size or NA.
+#' @return Invisibly, the number of objects copied.
+#' @export
+#' @concept release
+gcs_copy_many <- function(from, to, bytes = NULL, workers = 8L, dry_run = FALSE,
+                          copy = .gcs_copy_pool, sizes = .gcs_sizes) {
+  stopifnot(length(from) == length(to), !anyNA(from), !anyNA(to), !anyDuplicated(to),
+            is.null(bytes) || length(bytes) == length(to))
+  if (!length(from)) return(invisible(0L))
+  if (dry_run) {
+    message(paste0("  [dry-run] cp ", from, " ", to, collapse = "\n"))
+    return(invisible(length(from)))
+  }
+  wrong <- function() {
+    have <- sizes(to)
+    is.na(have) | (if (is.null(bytes)) FALSE else !is.na(bytes) & have != bytes)
+  }
+  copy(from, to, workers)
+  bad <- wrong()
+  if (any(bad)) {
+    message("  ", sum(bad), " of ", length(to), " copies did not arrive whole; copying them again")
+    copy(from[bad], to[bad], workers)
+    bad <- wrong()
+  }
+  if (any(bad))
+    stop(sum(bad), " object(s) are missing or have the wrong size after two attempts: ",
+         paste(utils::head(to[bad], 5), collapse = ", "), call. = FALSE)
+  invisible(length(from))
+}
+
+# `workers` gcloud processes at once. A failed copy is found by the size check that follows, so
+# xargs' exit status is only reported
+.gcs_copy_pool <- function(from, to, workers = 8L) {
+  f <- tempfile("gcs_pairs_"); on.exit(unlink(f))
+  writeLines(as.vector(rbind(from, to)), f)
+  sh <- sprintf("tr '\\n' '\\0' < %s | xargs -0 -n 2 -P %d %s storage cp 2>&1",
+                shQuote(f), as.integer(workers), shQuote(find_gcloud()))
+  res <- suppressWarnings(system2("sh", c("-c", shQuote(sh)), stdout = TRUE, stderr = TRUE))
+  err <- grep("ERROR", res, value = TRUE)
+  if (length(err)) message("  gcloud: ", paste(utils::head(err, 5), collapse = "; "))
+  invisible(res)
+}
+
+# size of each gs:// object, NA when absent: one recursive listing per top directory
+.gcs_sizes <- function(uris) {
+  top  <- sub("^(gs://[^/]+/.*?/(parquet|tables))/.*$", "\\1", uris, perl = TRUE)
+  top[top == uris] <- dirname(uris[top == uris])
+  have <- unlist(lapply(unique(top), function(d) suppressWarnings(system2(
+    find_gcloud(), c("storage", "ls", "-l", shQuote(paste0(d, "/**"))), stdout = TRUE, stderr = FALSE))))
+  have <- grep("^\\s*[0-9]+\\s.*gs://", have, value = TRUE)
+  n <- as.numeric(sub("^\\s*([0-9]+)\\s.*$", "\\1", have))
+  unname(stats::setNames(n, sub("^.*?(gs://.*)$", "\\1", have, perl = TRUE))[uris])
+}
+
 #' Execute a freeze plan against GCS
 #'
 #' Uploads `upload` objects from `dir_out`, server-side copies `copy` objects
@@ -492,29 +560,20 @@ build_release_catalog <- function(version, tables_df, plan, layout = "compat",
 #' @param bucket GCS bucket.
 #' @param compat also write compat copies (canonical layout only).
 #' @param dry_run print the plan, touch nothing.
+#' @param workers copies running at once (see [gcs_copy_many()]).
 #' @return Invisibly, a summary tibble of bytes by action.
 #' @export
 #' @concept release
-upload_release_objects <- function(plan, dir_out, bucket, compat = TRUE, dry_run = FALSE) {
-  gcloud <- find_gcloud()
+upload_release_objects <- function(plan, dir_out, bucket, compat = TRUE, dry_run = FALSE, workers = 8L) {
   gs <- function(p) sprintf("gs://%s/%s", bucket, p)
-  run <- function(...) {
-    if (dry_run) { message("  [dry-run] gcloud ", paste(c(...), collapse = " ")); return(0L) }
-    res <- system2(gcloud, c(...), stdout = TRUE, stderr = TRUE)
-    st <- attr(res, "status") %||% 0L
-    if (st != 0) stop("gcloud failed: ", paste(utils::tail(res, 5), collapse = "; "), call. = FALSE)
-    st
-  }
-  for (i in seq_len(nrow(plan))) {
-    a <- plan$action[i]
-    if (a == "upload") {
-      run("storage", "cp", plan$local_path[i], gs(plan$path[i]))
-    } else if (a == "copy") {
-      run("storage", "cp", gs(plan$source[i]), gs(plan$path[i]))
-    }
-    if (compat && !identical(plan$path[i], plan$compat_path[i]))
-      run("storage", "cp", gs(plan$path[i]), gs(plan$compat_path[i]))
-  }
+  # two passes: every object into its own place first, then the compat copies made from those
+  own    <- plan$action %in% c("upload", "copy")
+  second <- compat & plan$path != plan$compat_path
+  gcs_copy_many(
+    ifelse(plan$action == "upload", plan$local_path, gs(plan$source))[own], gs(plan$path[own]),
+    bytes = plan$bytes[own], workers = workers, dry_run = dry_run)
+  gcs_copy_many(gs(plan$path[second]), gs(plan$compat_path[second]),
+                bytes = plan$bytes[second], workers = workers, dry_run = dry_run)
   s <- stats::aggregate(bytes ~ action, data = plan, FUN = sum)
   s$n <- as.vector(table(plan$action)[s$action])
   message(sprintf("release objects: %s",

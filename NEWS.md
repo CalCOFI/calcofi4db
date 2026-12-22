@@ -1,3 +1,15 @@
+# calcofi4db 4.49.0
+
+- **`assemble_core()` builds the full-resolution tables one cruise at a time.** `obs_ctd_full`, `obs_mets_full`
+  and `obs_bottle_full` are now views over compressed per-cruise files (`assemble_core_table(chunk_by = )`)
+  instead of one uncompressed table each. Rows, ids and content hashes are unchanged; `obs_ctd_full` no longer
+  spills ~100 GB to disk.
+- **`export_release_parquet()` sorts, checks and writes one partition value at a time.**
+- **New `gcs_copy_many()`**: several `gcloud storage cp` at once, each destination's size checked afterwards, a
+  failed one retried once. `upload_release_objects()` uses it (`workers = 8`).
+- **New `publish_release_shared()`**: writes the STAC catalog, `versions.json` and `RELEASES.md`, so a release
+  can be built once, tested where it sits, and change shared files only after it is promoted.
+
 # calcofi4db 4.48.2
 
 - **`write_parquet_outputs()` removes and rewrites the partition of rows without a value.** It looked for

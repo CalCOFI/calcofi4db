@@ -1426,6 +1426,47 @@ promote_release <- function(version, bucket = "calcofi-db",
   invisible(version)
 }
 
+#' Publish the files every release shares
+#'
+#' The STAC catalog, `versions.json` and `RELEASES.md` are read whatever
+#' `latest.txt` says, so they must not describe a release that has not passed
+#' its tests. `test_release.qmd` calls this right after [promote_release()]; a
+#' staging run, with its own copies, calls it from `release_database.qmd`.
+#' The STAC prefix is regenerated whole, so objects the build no longer has are
+#' removed from it.
+#'
+#' @param dir_stac the built STAC tree (must hold `catalog.json`)
+#' @param versions_json,releases_md local paths of the two files
+#' @param bucket,prefix bucket and releases prefix
+#' @param stac_prefix `stac`, or `stac-staging` for a staging run; a staging
+#'   release prefix with the public `stac` is refused
+#' @return invisibly, the `gs://` URLs written
+#' @export
+#' @concept cloud
+publish_release_shared <- function(dir_stac, versions_json, releases_md, bucket = "calcofi-db",
+                                   prefix = "ducklake/releases", stac_prefix = "stac") {
+  need <- c(file.path(dir_stac, "catalog.json"), versions_json, releases_md)
+  if (any(!file.exists(need)))
+    stop("publish_release_shared(): missing ", paste(need[!file.exists(need)], collapse = ", "), call. = FALSE)
+  if (grepl("staging", prefix) && !grepl("staging", stac_prefix))
+    stop("publish_release_shared(): a staging run may not write the public STAC catalog", call. = FALSE)
+  gcloud <- find_gcloud()
+  run <- function(...) {
+    res <- suppressWarnings(system2(gcloud, c("storage", ...), stdout = TRUE, stderr = TRUE))
+    if (!identical(attr(res, "status") %||% 0L, 0L))
+      stop("publish_release_shared(): ", paste(utils::tail(res, 5), collapse = "; "), call. = FALSE)
+  }
+  gs <- c(stac = glue::glue("gs://{bucket}/{stac_prefix}"),
+          versions = glue::glue("gs://{bucket}/{prefix}/versions.json"),
+          notes = glue::glue("gs://{bucket}/{prefix}/RELEASES.md"))
+  run("rsync", "-r", "--delete-unmatched-destination-objects", shQuote(dir_stac), shQuote(gs[["stac"]]))
+  run("cp", "--cache-control=no-cache", shQuote(versions_json), shQuote(gs[["versions"]]))
+  run("cp", "--cache-control=no-cache", shQuote(releases_md), shQuote(gs[["notes"]]))
+  run("objects", "update", "--cache-control=no-cache", shQuote(paste0(gs[["stac"]], "/catalog.json")))
+  message("published the shared files: ", paste(gs, collapse = ", "))
+  invisible(gs)
+}
+
 #' Buckets anyone can read
 #'
 #' The buckets the pipeline writes that grant `allUsers` read: the release and
