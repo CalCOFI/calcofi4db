@@ -1,5 +1,15 @@
 # Changelog
 
+## calcofi4db 4.48.1
+
+- **[`match_by_site_datetime()`](https://calcofi.io/calcofi4db/reference/match_by_site_datetime.md)
+  and
+  [`match_nearest_by_depth()`](https://calcofi.io/calcofi4db/reference/match_nearest_by_depth.md)
+  break ties by the lowest reference id.** Two casts on one date, or two
+  bottles equally near in depth, were picked at random, so re-rendering
+  `calcofi_dic` moved about 20 values to another bottle with no change
+  in the data.
+
 ## calcofi4db 4.48.0
 
 - **calcofi_2022-edna’s own table gets a key** (download audit

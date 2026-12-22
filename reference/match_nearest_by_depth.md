@@ -6,6 +6,7 @@ primary key of the `ref_tbl` row that is nearest along a continuous axis
 already-matched parent FK (e.g. `cast_id`). Use after
 [`match_by_site_datetime()`](https://calcofi.io/calcofi4db/reference/match_by_site_datetime.md)
 to descend from a parent match (cast) to a child match (Niskin bottle).
+A tie goes to the lowest `ref_pk`, so a re-run repeats the link.
 Extracted from `ingest_calcofi_dic.qmd`.
 
 ## Usage

@@ -43,7 +43,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.48.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.48.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,6 +77,11 @@
       <small>Source: <a href="https://github.com/calcofi/calcofi4db/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="4.48.1" id="calcofi4db-4481">calcofi4db 4.48.1<a class="anchor" aria-label="anchor" href="#calcofi4db-4481"></a></h2>
+<ul><li>
+<strong><code><a href="../reference/match_by_site_datetime.html">match_by_site_datetime()</a></code> and <code><a href="../reference/match_nearest_by_depth.html">match_nearest_by_depth()</a></code> break ties by the lowest reference id.</strong> Two casts on one date, or two bottles equally near in depth, were picked at random, so re-rendering <code>calcofi_dic</code> moved about 20 values to another bottle with no change in the data.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="4.48.0" id="calcofi4db-4480">calcofi4db 4.48.0<a class="anchor" aria-label="anchor" href="#calcofi4db-4480"></a></h2>
 <ul><li>

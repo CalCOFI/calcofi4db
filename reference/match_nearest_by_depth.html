@@ -3,12 +3,14 @@
 key of the ref_tbl row that is nearest along a continuous axis (e.g.
 depth_m) within tolerance, restricted to rows sharing an already-matched
 parent FK (e.g. cast_id). Use after match_by_site_datetime() to descend
-from a parent match (cast) to a child match (Niskin bottle). Extracted from
+from a parent match (cast) to a child match (Niskin bottle). A tie goes to the
+lowest ref_pk, so a re-run repeats the link. Extracted from
 ingest_calcofi_dic.qmd."><meta property="og:description" content="Adds a foreign-key column to data_tbl and populates it with the primary
 key of the ref_tbl row that is nearest along a continuous axis (e.g.
 depth_m) within tolerance, restricted to rows sharing an already-matched
 parent FK (e.g. cast_id). Use after match_by_site_datetime() to descend
-from a parent match (cast) to a child match (Niskin bottle). Extracted from
+from a parent match (cast) to a child match (Niskin bottle). A tie goes to the
+lowest ref_pk, so a re-run repeats the link. Extracted from
 ingest_calcofi_dic.qmd."><!-- calcofi.io brand contract v2 (https://calcofi.io/brand/v2/; light default,
      in force 2026-09-04): pkgdown's own light-switch stays as the toggle (its
      key is localStorage.theme); the pre-paint below also writes that key so
@@ -53,7 +55,7 @@ ingest_calcofi_dic.qmd."><!-- calcofi.io brand contract v2 (https://calcofi.io/b
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.48.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.48.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -93,7 +95,8 @@ ingest_calcofi_dic.qmd."><!-- calcofi.io brand contract v2 (https://calcofi.io/b
 key of the <code>ref_tbl</code> row that is nearest along a continuous axis (e.g.
 <code>depth_m</code>) within <code>tolerance</code>, restricted to rows sharing an already-matched
 parent FK (e.g. <code>cast_id</code>). Use after <code><a href="match_by_site_datetime.html">match_by_site_datetime()</a></code> to descend
-from a parent match (cast) to a child match (Niskin bottle). Extracted from
+from a parent match (cast) to a child match (Niskin bottle). A tie goes to the
+lowest <code>ref_pk</code>, so a re-run repeats the link. Extracted from
 <code>ingest_calcofi_dic.qmd</code>.</p>
     </div>
 
