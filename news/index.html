@@ -43,7 +43,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.48.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.48.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,6 +77,11 @@
       <small>Source: <a href="https://github.com/calcofi/calcofi4db/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="4.48.2" id="calcofi4db-4482">calcofi4db 4.48.2<a class="anchor" aria-label="anchor" href="#calcofi4db-4482"></a></h2>
+<ul><li>
+<strong><code><a href="../reference/write_parquet_outputs.html">write_parquet_outputs()</a></code> removes and rewrites the partition of rows without a value.</strong> It looked for that folder under the wrong name, so rows that gained a cruise stayed in the “no cruise” file as well and were staged twice (7,838 bottle values). Any partition folder the data no longer holds is now removed.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="4.48.1" id="calcofi4db-4481">calcofi4db 4.48.1<a class="anchor" aria-label="anchor" href="#calcofi4db-4481"></a></h2>
 <ul><li>
