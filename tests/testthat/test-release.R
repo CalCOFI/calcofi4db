@@ -300,6 +300,18 @@ test_that("ichthyo_net (swfsc_ichthyo's net side + tow number table) is a keyed,
                        core_relationships("ichthyo_net")$foreign_keys), 0)
 })
 
+test_that("calcofi_2022-edna's edna_library (finding 31) is a keyed, sortable released table", {
+  # one row per sequencing library, with a single FK, to sample (the water filter)
+  r <- core_relationships(c("edna_library", "sample"))
+  expect_identical(r$primary_keys$edna_library, "library_id")
+  fk <- Filter(function(e) e$table == "edna_library", r$foreign_keys)
+  expect_length(fk, 1L)
+  expect_identical(fk[[1]]$column, "sample_key")
+  expect_identical(fk[[1]]$ref_table, "sample")
+  expect_identical(release_sort_keys()$edna_library,
+                   list(partition_by = NULL, order_by = "library_id"))
+})
+
 test_that("obs_bottle_full is keyed and partitioned like the other supplemental tables", {
   sk <- release_sort_keys()
   expect_identical(sk$obs_bottle_full$partition_by, "cruise_key")

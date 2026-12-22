@@ -94,3 +94,56 @@ test_that("derive_cruise_key_on_casts fails loudly on a missing table or column"
     derive_cruise_key_on_casts(con, fetch_ices = FALSE, table_name = "no_code"),
     "ship_code")
 })
+
+test_that("a ship_renames override naming a ship not in `ship` adds that ship (download audit 2026-12)", {
+  skip_if_not_installed("duckdb")
+
+  con <- get_duckdb_con(":memory:")
+  on.exit(close_duckdb(con))
+  setup_cruise_key_fixture(con, "casts")
+  # an accepted code (identity override, as ship_renames.csv has for 33DP) whose
+  # ship the reference lacks: before the fix it got no ship_key, so no cruise_key
+  DBI::dbAppendTable(con, "casts", data.frame(
+    ship_code    = "33DP",
+    datetime_utc = as.POSIXct("1973-05-23 15:25:00", tz = "UTC"),
+    ship_name    = "DAVID PHILLIP DOLPHIN"))
+  renames <- tempfile(fileext = ".csv")
+  writeLines(c("csv_name,csv_code,csv_name_new,csv_code_new",
+               "DAVID PHILLIP DOLPHIN,33DP,DAVID PHILLIP DOLPHIN,33DP"), renames)
+
+  derive_cruise_key_on_casts(con, ship_renames_csv = renames, fetch_ices = FALSE)
+
+  ship <- DBI::dbGetQuery(con, "SELECT * FROM ship WHERE ship_nodc = '33DP'")
+  expect_equal(nrow(ship), 1L)
+  expect_equal(ship$ship_key, "DP")
+  expect_equal(ship$ship_name, "DAVID PHILLIP DOLPHIN")
+  got <- DBI::dbGetQuery(con, "SELECT ship_key, cruise_key FROM casts WHERE ship_code = '33DP'")
+  expect_equal(got$ship_key, "DP")
+  expect_equal(got$cruise_key, "1973-05-33DP")
+  # a code with no override still gets nothing
+  expect_true(is.na(DBI::dbGetQuery(con,
+    "SELECT cruise_key FROM casts WHERE ship_code = '99ZZ'")$cruise_key))
+})
+
+test_that("an override that re-codes to a ship not in `ship` adds nothing (download audit 2026-12)", {
+  skip_if_not_installed("duckdb")
+
+  con <- get_duckdb_con(":memory:")
+  on.exit(close_duckdb(con))
+  setup_cruise_key_fixture(con, "casts")
+  # as ship_renames.csv has for WESTWIND: source 32WC re-coded to 31WE, a ship
+  # the reference lacks -- not the provider's code, so no ship is added
+  DBI::dbAppendTable(con, "casts", data.frame(
+    ship_code    = "32WC",
+    datetime_utc = as.POSIXct("1983-04-06 12:00:00", tz = "UTC"),
+    ship_name    = "WESTWIND"))
+  renames <- tempfile(fileext = ".csv")
+  writeLines(c("csv_name,csv_code,csv_name_new,csv_code_new",
+               "WESTWIND,32WC,WESTWIND,31WE"), renames)
+
+  derive_cruise_key_on_casts(con, ship_renames_csv = renames, fetch_ices = FALSE)
+
+  expect_equal(nrow(DBI::dbGetQuery(con, "SELECT * FROM ship WHERE ship_nodc = '31WE'")), 0L)
+  expect_true(is.na(DBI::dbGetQuery(con,
+    "SELECT cruise_key FROM casts WHERE ship_code = '32WC'")$cruise_key))
+})
