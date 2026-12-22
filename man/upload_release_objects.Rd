@@ -4,7 +4,14 @@
 \alias{upload_release_objects}
 \title{Execute a freeze plan against GCS}
 \usage{
-upload_release_objects(plan, dir_out, bucket, compat = TRUE, dry_run = FALSE)
+upload_release_objects(
+  plan,
+  dir_out,
+  bucket,
+  compat = TRUE,
+  dry_run = FALSE,
+  workers = 8L
+)
 }
 \arguments{
 \item{plan}{tibble from \code{\link[=freeze_plan]{freeze_plan()}}.}
@@ -16,6 +23,8 @@ upload_release_objects(plan, dir_out, bucket, compat = TRUE, dry_run = FALSE)
 \item{compat}{also write compat copies (canonical layout only).}
 
 \item{dry_run}{print the plan, touch nothing.}
+
+\item{workers}{copies running at once (see \code{\link[=gcs_copy_many]{gcs_copy_many()}}).}
 }
 \value{
 Invisibly, a summary tibble of bytes by action.

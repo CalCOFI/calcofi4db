@@ -153,13 +153,25 @@ read_id_blocks <- function(root = ".", path = file.path(root, "metadata", "id_bl
 #' @param exclude dataset dir names to skip (see [core_shard_paths()])
 #' @param id_blocks the registry from [read_id_blocks()]; read only when
 #'   `id_col` is given
+#' @param chunk_by column to assemble the table by, one value at a time, for a
+#'   table too large to hold (4.49.0). It must be the first term of `order_by`.
+#'   Each value's rows are numbered and written to a compressed parquet file,
+#'   and `table` becomes a VIEW over those files; ids and rows are the same as
+#'   without it. The release's 288 M row `obs_ctd_full` took ~100 GB of spill
+#'   and over an hour as one table.
+#' @param chunk_dir directory for those files; it must outlive the view
 #' @return (invisibly) the row count written, or 0 when no shard exists
 #' @export
 #' @concept shards
 assemble_core_table <- function(con, table, root = ".", id_col = NULL,
                                 order_by = NULL, parquet_dir = cc_stage_path("parquet"),
                                 exclude = release_excluded_datasets(root),
-                                id_blocks = NULL) {
+                                id_blocks = NULL, chunk_by = NULL,
+                                chunk_dir = tempfile("core_chunks_")) {
+  if (!is.null(chunk_by) &&
+      (is.null(id_col) || !identical(.order_cols(strsplit(order_by %||% "", ",")[[1]][1]), chunk_by)))
+    stop("assemble_core_table(): `chunk_by` (", chunk_by, ") needs an `id_col` and must be the ",
+         "first term of `order_by`, or the ids would differ from an unchunked table", call. = FALSE)
   paths <- core_shard_paths(table, root, parquet_dir, exclude = exclude)
   if (!length(paths)) {
     message("assemble_core_table(): no shards found for ", table)
@@ -197,7 +209,9 @@ assemble_core_table <- function(con, table, root = ".", id_col = NULL,
       "WHEN '%s' THEN %.0f", gsub("'", "''", b$dataset_key), b$id_block * CC_ID_BLOCK_SIZE),
       collapse = " "), " END")
     ord <- .id_order_sql(cols, types, id_col, order_by)
-    DBI::dbExecute(con, glue::glue(
+    if (!is.null(chunk_by)) {
+      .assemble_chunks(con, table, sel, id_col, ord, chunk_by, b, file.path(chunk_dir, table))
+    } else DBI::dbExecute(con, glue::glue(
       "CREATE TABLE {table} AS
        SELECT * REPLACE (CAST({block} + ROW_NUMBER() OVER (
                  PARTITION BY dataset_key ORDER BY {ord}) AS BIGINT) AS {id_col})
@@ -207,6 +221,38 @@ assemble_core_table <- function(con, table, root = ".", id_col = NULL,
   message(glue::glue("{table}: {format(n, big.mark = ',')} rows from {length(paths)} shard(s)"))
   invisible(n)
 }
+
+# number and write one (dataset, chunk_by value) at a time, then put a view over the files. A
+# row's id is its rank in the dataset: the rows of the dataset's earlier values + its rank here
+.assemble_chunks <- function(con, table, sel, id_col, ord, chunk_by, blocks, dir) {
+  if (dir.exists(dir)) unlink(dir, recursive = TRUE)
+  k <- DBI::dbGetQuery(con, glue::glue(
+    'SELECT dataset_key, "{chunk_by}" AS v, count(*)::DOUBLE AS n FROM ( {sel} )
+     GROUP BY ALL ORDER BY dataset_key, v NULLS LAST'))
+  k$before <- stats::ave(k$n, k$dataset_key, FUN = cumsum) - k$n
+  k$base   <- blocks$id_block[match(k$dataset_key, blocks$dataset_key)] * CC_ID_BLOCK_SIZE + k$before
+  for (i in seq_len(nrow(k))) {
+    d <- file.path(dir, .hive_dir(chunk_by, k$v[i]))
+    dir.create(d, recursive = TRUE, showWarnings = FALSE)
+    DBI::dbExecute(con, glue::glue(
+      "COPY (
+         SELECT * REPLACE (CAST({sprintf('%.0f', k$base[i])} + ROW_NUMBER() OVER (ORDER BY {ord}) AS BIGINT) AS {id_col})
+         FROM ( {sel} )
+         WHERE dataset_key = {DBI::dbQuoteString(con, k$dataset_key[i])} AND {.eq_sql(con, chunk_by, k$v[i])})
+       TO '{file.path(d, paste0(k$dataset_key[i], '.parquet'))}' (FORMAT PARQUET, COMPRESSION 'zstd')"))
+  }
+  DBI::dbExecute(con, glue::glue(
+    "CREATE VIEW {table} AS SELECT * FROM read_parquet('{dir}/**/*.parquet',
+       hive_partitioning = true, hive_types = {{'{chunk_by}': VARCHAR}})"))
+}
+
+# `col=value`, the Hive directory of one partition value (NA: the rows without one)
+.hive_dir <- function(col, v)
+  paste0(col, "=", if (is.na(v)) .HIVE_NULL_PARTITION else utils::URLencode(as.character(v), reserved = TRUE))
+
+# SQL picking one partition value's rows, NULL included
+.eq_sql <- function(con, col, v)
+  if (is.na(v)) paste0('"', col, '" IS NULL') else paste0('"', col, '" = ', DBI::dbQuoteLiteral(con, v))
 
 #' Merge the per-dataset `taxon` shards into one authoritative reference
 #'
@@ -339,12 +385,15 @@ supplemental_core_tables <- function(root = ".", which = TRUE) {
 #' @param exclude dataset dir names to skip; defaults to the ingests declaring
 #'   `calcofi.in_release: false` (see [release_excluded_datasets()]). Resolved
 #'   once here and threaded to every shard read.
+#' @param chunk_dir where the supplemental tables' per-cruise files go; each of
+#'   those tables is a view over them (see [assemble_core_table()])
 #' @return (invisibly) a named list of row counts
 #' @export
 #' @concept shards
 assemble_core <- function(con, root = ".", supplemental = TRUE,
                           parquet_dir = cc_stage_path("parquet"),
-                          exclude = release_excluded_datasets(root)) {
+                          exclude = release_excluded_datasets(root),
+                          chunk_dir = tempfile("core_chunks_")) {
   if (length(exclude))
     message(glue::glue(
       "assemble_core(): excluding {length(exclude)} dataset(s) flagged ",
@@ -401,7 +450,9 @@ assemble_core <- function(con, root = ".", supplemental = TRUE,
       # then leaves every earlier cruise's ids, and so its object, as they were
       order_by = paste("cruise_key NULLS LAST, datetime NULLS LAST, sample_key NULLS LAST,",
                        "depth_min_m NULLS LAST, depth_max_m NULLS LAST, measurement_type"),
-      parquet_dir = parquet_dir, exclude = exclude, id_blocks = blocks)
+      parquet_dir = parquet_dir, exclude = exclude, id_blocks = blocks,
+      # a cruise at a time, behind a view: as one table obs_ctd_full spilled ~100 GB
+      chunk_by = "cruise_key", chunk_dir = chunk_dir)
 
   out$taxon <- merge_taxon_shards(
     con, root, parquet_dir = parquet_dir, exclude = exclude)

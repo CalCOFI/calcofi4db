@@ -9,7 +9,8 @@ assemble_core(
   root = ".",
   supplemental = TRUE,
   parquet_dir = cc_stage_path("parquet"),
-  exclude = release_excluded_datasets(root)
+  exclude = release_excluded_datasets(root),
+  chunk_dir = tempfile("core_chunks_")
 )
 }
 \arguments{
@@ -29,6 +30,9 @@ lives; an absolute path is used as-is, a relative one is resolved against
 \item{exclude}{dataset dir names to skip; defaults to the ingests declaring
 \code{calcofi.in_release: false} (see \code{\link[=release_excluded_datasets]{release_excluded_datasets()}}). Resolved
 once here and threaded to every shard read.}
+
+\item{chunk_dir}{where the supplemental tables' per-cruise files go; each of
+those tables is a view over them (see \code{\link[=assemble_core_table]{assemble_core_table()}})}
 }
 \value{
 (invisibly) a named list of row counts
