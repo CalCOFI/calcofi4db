@@ -50,7 +50,8 @@ Adds a foreign-key column to \code{data_tbl} and populates it with the primary
 key of the \code{ref_tbl} row that is nearest along a continuous axis (e.g.
 \code{depth_m}) within \code{tolerance}, restricted to rows sharing an already-matched
 parent FK (e.g. \code{cast_id}). Use after \code{\link[=match_by_site_datetime]{match_by_site_datetime()}} to descend
-from a parent match (cast) to a child match (Niskin bottle). Extracted from
+from a parent match (cast) to a child match (Niskin bottle). A tie goes to the
+lowest \code{ref_pk}, so a re-run repeats the link. Extracted from
 \code{ingest_calcofi_dic.qmd}.
 }
 \examples{

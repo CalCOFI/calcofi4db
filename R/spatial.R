@@ -243,7 +243,7 @@ match_by_site_datetime <- function(
        FROM {ref_tbl} r
        WHERE r.{ref_key_col} = d.{key_col}
          AND ABS(r.{ref_datetime_col}::DATE - d.{datetime_col}::DATE) <= {window_days}
-       ORDER BY ABS(r.{ref_datetime_col}::DATE - d.{datetime_col}::DATE)
+       ORDER BY ABS(r.{ref_datetime_col}::DATE - d.{datetime_col}::DATE), r.{ref_pk}
        LIMIT 1
      )"))
 
@@ -272,7 +272,8 @@ match_by_site_datetime <- function(
 #' key of the `ref_tbl` row that is nearest along a continuous axis (e.g.
 #' `depth_m`) within `tolerance`, restricted to rows sharing an already-matched
 #' parent FK (e.g. `cast_id`). Use after [match_by_site_datetime()] to descend
-#' from a parent match (cast) to a child match (Niskin bottle). Extracted from
+#' from a parent match (cast) to a child match (Niskin bottle). A tie goes to the
+#' lowest `ref_pk`, so a re-run repeats the link. Extracted from
 #' `ingest_calcofi_dic.qmd`.
 #'
 #' @param con DBI connection to DuckDB.
@@ -326,7 +327,7 @@ match_nearest_by_depth <- function(
        FROM {ref_tbl} r
        WHERE r.{parent_fk} = d.{parent_fk}
          AND ABS(r.{axis_col} - d.{axis_col}) <= {tolerance}
-       ORDER BY ABS(r.{axis_col} - d.{axis_col})
+       ORDER BY ABS(r.{axis_col} - d.{axis_col}), r.{ref_pk}
        LIMIT 1
      )
      WHERE d.{parent_fk} IS NOT NULL"))
