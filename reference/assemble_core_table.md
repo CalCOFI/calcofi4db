@@ -19,7 +19,9 @@ assemble_core_table(
   order_by = NULL,
   parquet_dir = cc_stage_path("parquet"),
   exclude = release_excluded_datasets(root),
-  id_blocks = NULL
+  id_blocks = NULL,
+  chunk_by = NULL,
+  chunk_dir = tempfile("core_chunks_")
 )
 ```
 
@@ -66,6 +68,19 @@ assemble_core_table(
   the registry from
   [`read_id_blocks()`](https://calcofi.io/calcofi4db/reference/read_id_blocks.md);
   read only when `id_col` is given
+
+- chunk_by:
+
+  column to assemble the table by, one value at a time, for a table too
+  large to hold (4.49.0). It must be the first term of `order_by`. Each
+  value's rows are numbered and written to a compressed parquet file,
+  and `table` becomes a VIEW over those files; ids and rows are the same
+  as without it. The release's 288 M row `obs_ctd_full` took ~100 GB of
+  spill and over an hour as one table.
+
+- chunk_dir:
+
+  directory for those files; it must outlive the view
 
 ## Value
 

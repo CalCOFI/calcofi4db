@@ -18,7 +18,8 @@ assemble_core(
   root = ".",
   supplemental = TRUE,
   parquet_dir = cc_stage_path("parquet"),
-  exclude = release_excluded_datasets(root)
+  exclude = release_excluded_datasets(root),
+  chunk_dir = tempfile("core_chunks_")
 )
 ```
 
@@ -54,6 +55,12 @@ assemble_core(
   `calcofi.in_release: false` (see
   [`release_excluded_datasets()`](https://calcofi.io/calcofi4db/reference/release_excluded_datasets.md)).
   Resolved once here and threaded to every shard read.
+
+- chunk_dir:
+
+  where the supplemental tables' per-cruise files go; each of those
+  tables is a view over them (see
+  [`assemble_core_table()`](https://calcofi.io/calcofi4db/reference/assemble_core_table.md))
 
 ## Value
 

@@ -7,7 +7,14 @@ compat copy of every object at `compat_path` when `compat = TRUE`.
 ## Usage
 
 ``` r
-upload_release_objects(plan, dir_out, bucket, compat = TRUE, dry_run = FALSE)
+upload_release_objects(
+  plan,
+  dir_out,
+  bucket,
+  compat = TRUE,
+  dry_run = FALSE,
+  workers = 8L
+)
 ```
 
 ## Arguments
@@ -32,6 +39,11 @@ upload_release_objects(plan, dir_out, bucket, compat = TRUE, dry_run = FALSE)
 - dry_run:
 
   print the plan, touch nothing.
+
+- workers:
+
+  copies running at once (see
+  [`gcs_copy_many()`](https://calcofi.io/calcofi4db/reference/gcs_copy_many.md)).
 
 ## Value
 

@@ -255,6 +255,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/freeze_plan.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/freeze_release.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/gcs_bucket_for_dataset.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/gcs_copy_many.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/gcs_object_md5.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/get_archive_manifest.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/get_calcofi_file.html</loc></url>
@@ -350,6 +351,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/publish_objects_plan.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/publish_record_digest.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/publish_release_notes.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/publish_release_shared.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/publish_table_signatures.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/publish_upload_status.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/put_gcs_file.html</loc></url>

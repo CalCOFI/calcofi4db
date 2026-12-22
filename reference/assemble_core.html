@@ -53,7 +53,7 @@ guarantee the whole model rests on."><!-- calcofi.io brand contract v2 (https://
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.48.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.49.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -104,7 +104,8 @@ guarantee the whole model rests on.</p>
 <span>  root <span class="op">=</span> <span class="st">"."</span>,</span>
 <span>  supplemental <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  parquet_dir <span class="op">=</span> <span class="fu"><a href="cc_stage_path.html">cc_stage_path</a></span><span class="op">(</span><span class="st">"parquet"</span><span class="op">)</span>,</span>
-<span>  exclude <span class="op">=</span> <span class="fu"><a href="release_excluded_datasets.html">release_excluded_datasets</a></span><span class="op">(</span><span class="va">root</span><span class="op">)</span></span>
+<span>  exclude <span class="op">=</span> <span class="fu"><a href="release_excluded_datasets.html">release_excluded_datasets</a></span><span class="op">(</span><span class="va">root</span><span class="op">)</span>,</span>
+<span>  chunk_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"core_chunks_"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -137,6 +138,11 @@ lives; an absolute path is used as-is, a relative one is resolved against
 <dd><p>dataset dir names to skip; defaults to the ingests declaring
 <code>calcofi.in_release: false</code> (see <code><a href="release_excluded_datasets.html">release_excluded_datasets()</a></code>). Resolved
 once here and threaded to every shard read.</p></dd>
+
+
+<dt id="arg-chunk-dir">chunk_dir<a class="anchor" aria-label="anchor" href="#arg-chunk-dir"></a></dt>
+<dd><p>where the supplemental tables' per-cruise files go; each of
+those tables is a view over them (see <code><a href="assemble_core_table.html">assemble_core_table()</a></code>)</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -40,10 +40,9 @@ export_release_parquet(
 
 - partition_by:
 
-  optional partition column (Hive layout, one file per value: the write
-  raises DuckDB's `partitioned_write_max_open_files` above the number of
-  partition values for its duration, and stops, naming them, if any
-  partition directory holds more than one parquet file, 4.38.0).
+  optional partition column (Hive layout). Each value is sorted and
+  written on its own, to one file (4.49.0), and the write stops, naming
+  them, if any partition directory holds more than one.
 
 - writer:
 

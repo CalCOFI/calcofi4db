@@ -330,6 +330,9 @@ functions for Google Cloud Storage operations
 
   Promote a release to `latest.txt`
 
+- [`publish_release_shared()`](https://calcofi.io/calcofi4db/reference/publish_release_shared.md)
+  : Publish the files every release shares
+
 - [`put_gcs_file()`](https://calcofi.io/calcofi4db/reference/put_gcs_file.md)
   : Upload a file to Google Cloud Storage
 
@@ -1445,6 +1448,10 @@ check for other functions or datasets not captured by above categories
 
 - [`freeze_plan()`](https://calcofi.io/calcofi4db/reference/freeze_plan.md)
   : Decide, per object, whether to upload or reuse
+
+- [`gcs_copy_many()`](https://calcofi.io/calcofi4db/reference/gcs_copy_many.md)
+  : Copy many objects to GCS, several at a time, and check that each
+  arrived
 
 - [`grid_crosswalk()`](https://calcofi.io/calcofi4db/reference/grid_crosswalk.md)
   : Area crosswalk between two grids

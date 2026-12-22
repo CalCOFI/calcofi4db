@@ -53,7 +53,7 @@ shards gives the same ids whatever order the shards or their rows arrive in."><!
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.48.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.49.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -107,7 +107,9 @@ shards gives the same ids whatever order the shards or their rows arrive in.</p>
 <span>  order_by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  parquet_dir <span class="op">=</span> <span class="fu"><a href="cc_stage_path.html">cc_stage_path</a></span><span class="op">(</span><span class="st">"parquet"</span><span class="op">)</span>,</span>
 <span>  exclude <span class="op">=</span> <span class="fu"><a href="release_excluded_datasets.html">release_excluded_datasets</a></span><span class="op">(</span><span class="va">root</span><span class="op">)</span>,</span>
-<span>  id_blocks <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  id_blocks <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  chunk_by <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  chunk_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"core_chunks_"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -151,6 +153,19 @@ lives; an absolute path is used as-is, a relative one is resolved against
 <dt id="arg-id-blocks">id_blocks<a class="anchor" aria-label="anchor" href="#arg-id-blocks"></a></dt>
 <dd><p>the registry from <code><a href="read_id_blocks.html">read_id_blocks()</a></code>; read only when
 <code>id_col</code> is given</p></dd>
+
+
+<dt id="arg-chunk-by">chunk_by<a class="anchor" aria-label="anchor" href="#arg-chunk-by"></a></dt>
+<dd><p>column to assemble the table by, one value at a time, for a
+table too large to hold (4.49.0). It must be the first term of <code>order_by</code>.
+Each value's rows are numbered and written to a compressed parquet file,
+and <code>table</code> becomes a VIEW over those files; ids and rows are the same as
+without it. The release's 288 M row <code>obs_ctd_full</code> took ~100 GB of spill
+and over an hour as one table.</p></dd>
+
+
+<dt id="arg-chunk-dir">chunk_dir<a class="anchor" aria-label="anchor" href="#arg-chunk-dir"></a></dt>
+<dd><p>directory for those files; it must outlive the view</p></dd>
 
 </dl></div>
     <div class="section level2">

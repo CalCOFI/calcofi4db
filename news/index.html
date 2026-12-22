@@ -43,7 +43,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.48.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.49.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,6 +77,18 @@
       <small>Source: <a href="https://github.com/calcofi/calcofi4db/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="4.49.0" id="calcofi4db-4490">calcofi4db 4.49.0<a class="anchor" aria-label="anchor" href="#calcofi4db-4490"></a></h2>
+<ul><li>
+<strong><code><a href="../reference/assemble_core.html">assemble_core()</a></code> builds the full-resolution tables one cruise at a time.</strong> <code>obs_ctd_full</code>, <code>obs_mets_full</code> and <code>obs_bottle_full</code> are now views over compressed per-cruise files (<code>assemble_core_table(chunk_by = )</code>) instead of one uncompressed table each. Rows, ids and content hashes are unchanged; <code>obs_ctd_full</code> no longer spills ~100 GB to disk.</li>
+<li><strong><code><a href="../reference/export_release_parquet.html">export_release_parquet()</a></code> sorts, checks and writes one partition value at a time.</strong></li>
+<li>
+<strong>New <code><a href="../reference/gcs_copy_many.html">gcs_copy_many()</a></code></strong>: several <code>gcloud storage cp</code> at once, each destination’s size checked afterwards, a failed one retried once. <code><a href="../reference/upload_release_objects.html">upload_release_objects()</a></code> uses it (<code>workers = 8</code>).</li>
+<li>
+<strong>New <code><a href="../reference/publish_release_shared.html">publish_release_shared()</a></code></strong>: writes the STAC catalog, <code>versions.json</code> and <code>RELEASES.md</code>, so a release can be built once, tested where it sits, and change shared files only after it is promoted.</li>
+<li>
+<strong><code><a href="../reference/zenodo_metadata.html">zenodo_metadata()</a></code> and <code><a href="../reference/zenodo_metadata.html">citation_cff()</a></code> no longer state a number of datasets</strong>; the text said “sixteen” while 22 shipped. Cetacean surveys, environmental DNA and dissolved iron are now named.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="4.48.2" id="calcofi4db-4482">calcofi4db 4.48.2<a class="anchor" aria-label="anchor" href="#calcofi4db-4482"></a></h2>
 <ul><li>

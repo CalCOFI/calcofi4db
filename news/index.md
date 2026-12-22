@@ -1,5 +1,33 @@
 # Changelog
 
+## calcofi4db 4.49.0
+
+- **[`assemble_core()`](https://calcofi.io/calcofi4db/reference/assemble_core.md)
+  builds the full-resolution tables one cruise at a time.**
+  `obs_ctd_full`, `obs_mets_full` and `obs_bottle_full` are now views
+  over compressed per-cruise files (`assemble_core_table(chunk_by = )`)
+  instead of one uncompressed table each. Rows, ids and content hashes
+  are unchanged; `obs_ctd_full` no longer spills ~100 GB to disk.
+- **[`export_release_parquet()`](https://calcofi.io/calcofi4db/reference/export_release_parquet.md)
+  sorts, checks and writes one partition value at a time.**
+- **New
+  [`gcs_copy_many()`](https://calcofi.io/calcofi4db/reference/gcs_copy_many.md)**:
+  several `gcloud storage cp` at once, each destination’s size checked
+  afterwards, a failed one retried once.
+  [`upload_release_objects()`](https://calcofi.io/calcofi4db/reference/upload_release_objects.md)
+  uses it (`workers = 8`).
+- **New
+  [`publish_release_shared()`](https://calcofi.io/calcofi4db/reference/publish_release_shared.md)**:
+  writes the STAC catalog, `versions.json` and `RELEASES.md`, so a
+  release can be built once, tested where it sits, and change shared
+  files only after it is promoted.
+- **[`zenodo_metadata()`](https://calcofi.io/calcofi4db/reference/zenodo_metadata.md)
+  and
+  [`citation_cff()`](https://calcofi.io/calcofi4db/reference/zenodo_metadata.md)
+  no longer state a number of datasets**; the text said “sixteen” while
+  22 shipped. Cetacean surveys, environmental DNA and dissolved iron are
+  now named.
+
 ## calcofi4db 4.48.2
 
 - **[`write_parquet_outputs()`](https://calcofi.io/calcofi4db/reference/write_parquet_outputs.md)
