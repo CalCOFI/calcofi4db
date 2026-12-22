@@ -1,5 +1,28 @@
 # Changelog
 
+## calcofi4db 4.48.0
+
+- **calcofi_2022-edna’s own table gets a key** (download audit
+  2026-12-16, finding 31).
+  [`core_relationships()`](https://calcofi.io/calcofi4db/reference/core_relationships.md)
+  declares `edna_library` (key `library_id`, the provider’s eventID: one
+  sequencing library) with an FK to `sample`;
+  [`release_sort_keys()`](https://calcofi.io/calcofi4db/reference/release_sort_keys.md)
+  orders it by `library_id`. The table carries the provider’s NCBI
+  BioSample accession per library, which no release held. No change to
+  the bundle: a table reached through `sample_key` is already carried
+  (rule `linked`), the way `fish` and `ichthyo_net` are.
+- **[`derive_cruise_key_on_casts()`](https://calcofi.io/calcofi4db/reference/derive_cruise_key_on_casts.md)
+  adds a ship that `ship_renames.csv` accepts under its own code but the
+  `ship` reference lacks** (download audit 2026-12). 38 bottle casts
+  gain a `cruise_key`: 34 of David Phillip Dolphin (33DP, 1973-05) and 4
+  of Argo (31AR, 1962-01). An override that re-codes to a ship the
+  reference lacks still adds nothing.
+- **[`sync_to_gcs()`](https://calcofi.io/calcofi4db/reference/sync_to_gcs.md)
+  never uploads a `.tmp/` folder.** A killed render leaves DuckDB’s
+  spill files beside the parquet, and the mirror had copied 44 GB of
+  them to the public bucket.
+
 ## calcofi4db 4.47.0
 
 - **A bundle’s `obs` carries the standard counts again** (download audit

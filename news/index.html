@@ -43,7 +43,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.47.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.48.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,6 +77,15 @@
       <small>Source: <a href="https://github.com/calcofi/calcofi4db/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="4.48.0" id="calcofi4db-4480">calcofi4db 4.48.0<a class="anchor" aria-label="anchor" href="#calcofi4db-4480"></a></h2>
+<ul><li>
+<strong>calcofi_2022-edna’s own table gets a key</strong> (download audit 2026-12-16, finding 31). <code><a href="../reference/core_relationships.html">core_relationships()</a></code> declares <code>edna_library</code> (key <code>library_id</code>, the provider’s eventID: one sequencing library) with an FK to <code>sample</code>; <code><a href="../reference/release_sort_keys.html">release_sort_keys()</a></code> orders it by <code>library_id</code>. The table carries the provider’s NCBI BioSample accession per library, which no release held. No change to the bundle: a table reached through <code>sample_key</code> is already carried (rule <code>linked</code>), the way <code>fish</code> and <code>ichthyo_net</code> are.</li>
+<li>
+<strong><code><a href="../reference/derive_cruise_key_on_casts.html">derive_cruise_key_on_casts()</a></code> adds a ship that <code>ship_renames.csv</code> accepts under its own code but the <code>ship</code> reference lacks</strong> (download audit 2026-12). 38 bottle casts gain a <code>cruise_key</code>: 34 of David Phillip Dolphin (33DP, 1973-05) and 4 of Argo (31AR, 1962-01). An override that re-codes to a ship the reference lacks still adds nothing.</li>
+<li>
+<strong><code><a href="../reference/sync_to_gcs.html">sync_to_gcs()</a></code> never uploads a <code>.tmp/</code> folder.</strong> A killed render leaves DuckDB’s spill files beside the parquet, and the mirror had copied 44 GB of them to the public bucket.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="4.47.0" id="calcofi4db-4470">calcofi4db 4.47.0<a class="anchor" aria-label="anchor" href="#calcofi4db-4470"></a></h2>
 <ul><li><p><strong>A bundle’s <code>obs</code> carries the standard counts again</strong> (download audit 2026-12-16, finding 40). The catalog’s <code>obs</code> view projects only the columns every observation shares, so the bundle, which reads that view, never carried <code>obs_bio</code>’s own columns. <code>bundle_build_tables(borrow = )</code> joins named columns back from other release tables by a unique key, each only where one of the dataset’s rows fills it (a repeated key stops the build); <code><a href="../reference/bundle_obs_borrow.html">bundle_obs_borrow()</a></code> and <code>BUNDLE_OBS_BORROW</code> name them for <code>obs</code>: <code>density_per_10m2</code>, <code>density_per_1000m3</code>, <code>std_haul_factor</code>, <code>prop_sorted</code>, <code>volume_sampled_m3</code>, <code>tow_type</code>. <code><a href="../reference/bundle_borrow_meta.html">bundle_borrow_meta()</a></code> describes them in <code>columns.csv</code> / <code>datapackage.json</code> from their <code>obs_bio</code> metadata.</p></li>
