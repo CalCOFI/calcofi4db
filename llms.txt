@@ -460,6 +460,8 @@ into the database
 
 functions for data validation and integrity checking
 
+- [`cc_test_suites()`](https://calcofi.io/calcofi4db/reference/cc_test_suites.md)
+  : The unit test suites a release depends on
 - [`check_cruise_coverage()`](https://calcofi.io/calcofi4db/reference/check_cruise_coverage.md)
   : Cruises that carry samples but no observations — the silent-loss
   guard
@@ -484,6 +486,10 @@ functions for data validation and integrity checking
   : Runs of exact zeros within a cast
 - [`render_integrity_message()`](https://calcofi.io/calcofi4db/reference/render_integrity_message.md)
   : Render Data Integrity Check Message
+- [`run_test_suites()`](https://calcofi.io/calcofi4db/reference/run_test_suites.md)
+  : Run the unit tests of the CalCOFI repositories, side by side
+- [`test_release_datasets()`](https://calcofi.io/calcofi4db/reference/test_release_datasets.md)
+  : Test every dataset of a release, the same way
 
 ## Validate
 

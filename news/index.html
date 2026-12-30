@@ -43,7 +43,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">calcofi4db</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.49.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">4.50.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,6 +77,13 @@
       <small>Source: <a href="https://github.com/calcofi/calcofi4db/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="4.50.0" id="calcofi4db-4500">calcofi4db 4.50.0<a class="anchor" aria-label="anchor" href="#calcofi4db-4500"></a></h2>
+<ul><li>
+<strong>New <code><a href="../reference/run_test_suites.html">run_test_suites()</a></code></strong> runs the unit tests of <code>calcofi4db</code>, <code>calcofi4r</code>, <code>calcofi4py</code>, the Explorer and the ingest helpers side by side and returns a row per suite; <code><a href="../reference/cc_test_suites.html">cc_test_suites()</a></code> lists the commands. A suite that runs no test fails. <code>test_release.qmd</code> calls it, so a release is not promoted while a unit test is red.</li>
+<li>
+<strong>New <code><a href="../reference/test_release_datasets.html">test_release_datasets()</a></code></strong> runs one set of tests on every public dataset, read from the published files: observations belong to samples, values are numbers inside their declared range, types and taxa are described, and positions and dates are possible.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="4.49.0" id="calcofi4db-4490">calcofi4db 4.49.0<a class="anchor" aria-label="anchor" href="#calcofi4db-4490"></a></h2>
 <ul><li>

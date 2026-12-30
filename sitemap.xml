@@ -104,6 +104,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/cc_stage_dir.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/cc_stage_path.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/cc_station_regions.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/cc_test_suites.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/changed_inputs.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/check_core_pk_unique.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/check_cruise_coverage.html</loc></url>
@@ -436,6 +437,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/resolve_cruise_key.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/resolve_dataset_taxon.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/resolve_source_accessed.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/run_test_suites.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/sample_arm_self.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/sample_seafloor.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/save_duckdb_to_gcs.html</loc></url>
@@ -469,6 +471,7 @@
 <url><loc>https://calcofi.io/calcofi4db/reference/taxa_rank_reference.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/taxa_source_flags.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/taxon_key_of.html</loc></url>
+<url><loc>https://calcofi.io/calcofi4db/reference/test_release_datasets.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/thin_plan.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/transform_data.html</loc></url>
 <url><loc>https://calcofi.io/calcofi4db/reference/unescape_unicode.html</loc></url>
