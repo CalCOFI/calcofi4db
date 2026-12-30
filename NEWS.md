@@ -1,3 +1,12 @@
+# calcofi4db 4.50.0
+
+- **New `run_test_suites()`** runs the unit tests of `calcofi4db`, `calcofi4r`, `calcofi4py`, the Explorer and the
+  ingest helpers side by side and returns a row per suite; `cc_test_suites()` lists the commands. A suite that runs no
+  test fails. `test_release.qmd` calls it, so a release is not promoted while a unit test is red.
+- **New `test_release_datasets()`** runs one set of tests on every public dataset, read from the published files:
+  observations belong to samples, values are numbers inside their declared range, types and taxa are described, and
+  positions and dates are possible.
+
 # calcofi4db 4.49.0
 
 - **`assemble_core()` builds the full-resolution tables one cruise at a time.** `obs_ctd_full`, `obs_mets_full`
